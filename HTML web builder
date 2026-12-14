@@ -1,0 +1,301 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTML2APK Builder</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:24px;
+ background:#0b1020;color:#eef4ff;
+ font-family:Arial,sans-serif
+}
+main{max-width:650px;margin:auto}
+h1{font-size:28px}
+h1 span{color:#6da8ff}
+p{color:#9aa9c2;line-height:1.5}
+.card{
+ background:#141d31;border:1px solid #293752;
+ border-radius:16px;padding:20px;margin-top:20px
+}
+label{display:block;margin:15px 0 7px;font-weight:bold}
+input,button{
+ width:100%;padding:13px;border-radius:10px;
+ border:1px solid #293752;background:#0e1729;
+ color:white;font-size:15px
+}
+button{
+ background:#6da8ff;color:#081225;
+ border:0;font-weight:bold;margin-top:20px;
+ cursor:pointer
+}
+button:disabled{opacity:.5}
+small{color:#9aa9c2}
+#status{color:#53d6a1;margin-top:15px;line-height:1.5}
+.notice{
+ background:#292316;color:#f4d69b;
+ padding:12px;border-radius:10px;margin-top:15px;
+ font-size:13px;line-height:1.5
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>HTML2<span>APK</span> Builder</h1>
+<p>Upload website HTML lu dan siapkan project Android untuk dibuat menjadi APK.</p>
+
+<div class="card">
+
+<label>File HTML / ZIP</label>
+<input type="file" id="site" accept=".html,.htm,.zip">
+
+<label>Nama aplikasi</label>
+<input id="appName" value="My HTML App">
+
+<label>Package Name</label>
+<input id="pkg" value="com.example.myhtmlapp">
+
+<label>Versi aplikasi</label>
+<input id="version" value="1.0">
+
+<button id="build">BUAT PROJECT ANDROID</button>
+
+<div id="status"></div>
+
+</div>
+
+<div class="card">
+<h3>Cara membuat APK</h3>
+<p>1. Download ZIP project yang dibuat web ini.</p>
+<p>2. Ekstrak ZIP.</p>
+<p>3. Upload seluruh isi project ke repository GitHub build.</p>
+<p>4. Buka Actions → Build Android APK → Run workflow.</p>
+<p>5. Download artifact HTML2APK-debug.</p>
+
+<div class="notice">
+Web ini membuat project Android ZIP. GitHub Actions yang membangun APK. Jangan memasukkan GitHub Token ke HTML publik.
+</div>
+</div>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<script>
+const $ = id => document.getElementById(id);
+
+$("build").onclick = async function(){
+
+ const file = $("site").files[0];
+ const name = $("appName").value.trim();
+ const pkg = $("pkg").value.trim();
+ const version = $("version").value.trim();
+ const status = $("status");
+
+ if(!file){
+  status.textContent="Pilih file HTML atau ZIP dulu!";
+  return;
+ }
+
+ if(!name || !/^([a-z][a-z0-9_]*\.)+[a-z][a-z0-9_]*$/.test(pkg) || !version){
+  status.textContent="Periksa nama aplikasi, package name, dan versi!";
+  return;
+ }
+
+ this.disabled=true;
+
+ try{
+
+  const zip = new JSZip();
+  const assets = zip.folder("app/src/main/assets/www");
+
+  if(file.name.toLowerCase().endsWith(".zip")){
+
+   const uploaded = await JSZip.loadAsync(file);
+   let found = false;
+
+   for(const [path,entry] of Object.entries(uploaded.files)){
+    if(entry.dir) continue;
+    if(path.includes("..")) continue;
+
+    if(/(^|\/)index\.html?$/i.test(path)) found=true;
+
+    assets.file(path,await entry.async("uint8array"));
+   }
+
+   if(!found) throw new Error("ZIP harus berisi index.html");
+
+  }else{
+
+   const content = await file.arrayBuffer();
+   assets.file("index.html",content);
+
+  }
+
+  zip.file("settings.gradle",`
+pluginManagement {
+ repositories {
+  google()
+  mavenCentral()
+  gradlePluginPortal()
+ }
+}
+dependencyResolutionManagement {
+ repositories {
+  google()
+  mavenCentral()
+ }
+}
+rootProject.name = 'HTML2APK'
+include ':app'
+`);
+
+  zip.file("build.gradle",`
+plugins {
+ id 'com.android.application' version '8.6.1' apply false
+}
+`);
+
+  zip.file("gradle.properties",`
+org.gradle.jvmargs=-Xmx2048m
+android.useAndroidX=true
+`);
+
+  zip.file("app/build.gradle",`
+plugins {
+ id 'com.android.application'
+}
+
+android {
+ namespace '${pkg}'
+ compileSdk 35
+
+ defaultConfig {
+  applicationId '${pkg}'
+  minSdk 23
+  targetSdk 28
+  versionCode 1
+  versionName '${version.replace(/[^0-9A-Za-z._-]/g,"")}'
+ }
+}
+`);
+
+  zip.file("app/src/main/AndroidManifest.xml",`
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+ <application
+  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+  android:label="${name.replace(/&/g,"&amp;").replace(/"/g,"&quot;")}"
+  android:usesCleartextTraffic="true">
+
+  <activity
+   android:name=".MainActivity"
+   android:exported="true">
+
+   <intent-filter>
+    <action android:name="android.intent.action.MAIN"/>
+    <category android:name="android.intent.category.LAUNCHER"/>
+   </intent-filter>
+
+  </activity>
+ </application>
+</manifest>
+`);
+
+  zip.file("app/src/main/java/"+pkg.replace(/\./g,"/")+"/MainActivity.java",`
+package ${pkg};
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+public class MainActivity extends Activity {
+ @Override
+ public void onCreate(Bundle b) {
+  super.onCreate(b);
+
+  WebView w = new WebView(this);
+  setContentView(w);
+
+  w.getSettings().setJavaScriptEnabled(true);
+  w.getSettings().setDomStorageEnabled(true);
+  w.setWebViewClient(new WebViewClient());
+
+  w.loadUrl("file:///android_asset/www/index.html");
+ }
+}
+`);
+
+  zip.file(".github/workflows/build-apk.yml",`
+name: Build Android APK
+
+on:
+ workflow_dispatch:
+ push:
+  branches: [main, master]
+
+jobs:
+ build:
+  runs-on: ubuntu-latest
+
+  steps:
+   - uses: actions/checkout@v4
+
+   - uses: actions/setup-java@v4
+     with:
+      distribution: temurin
+      java-version: '17'
+
+   - uses: gradle/actions/setup-gradle@v4
+     with:
+      gradle-version: '8.7'
+
+   - name: Build APK
+     run: gradle assembleDebug
+
+   - uses: actions/upload-artifact@v4
+     with:
+      name: HTML2APK-debug
+      path: app/build/outputs/apk/debug/app-debug.apk
+`);
+
+  zip.file("README-ID.txt",`
+HTML2APK BUILDER
+
+1. Ekstrak ZIP.
+2. Upload semua isi project ke GitHub.
+3. Buka tab Actions.
+4. Jalankan Build Android APK.
+5. Download artifact HTML2APK-debug.
+
+APK yang dihasilkan adalah APK debug untuk pengujian.
+`);
+
+  const blob = await zip.generateAsync({type:"blob"});
+  const link = document.createElement("a");
+
+  link.href = URL.createObjectURL(blob);
+  link.download = "HTML2APK-Android-Project.zip";
+  link.click();
+
+  URL.revokeObjectURL(link.href);
+
+  status.textContent="Project Android berhasil dibuat!";
+
+ }catch(error){
+
+  status.textContent="Error: "+error.message;
+
+ }
+
+ this.disabled=false;
+};
+</script>
+
+</body>
+</html>
