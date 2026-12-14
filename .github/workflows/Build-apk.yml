@@ -1,11 +1,11 @@
-
-name: Build Mobile Blender APK
+name: Build MobileBlender APK
 
 on:
   workflow_dispatch:
   push:
     paths:
       - 'Mobile_Blender_Ready_For_GitHub.zip'
+      - 'MobileBlender_Icon_Overlay.zip'
       - '.github/workflows/Build-apk.yml'
 
 permissions:
@@ -19,6 +19,41 @@ jobs:
 
       - name: Extract Android project
         run: unzip -o Mobile_Blender_Ready_For_GitHub.zip -d .
+
+      - name: Apply MobileBlender icon and name
+        run: |
+          unzip -o MobileBlender_Icon_Overlay.zip -d .
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          text = manifest.read_text()
+
+          def patch(match):
+              attrs = re.sub(
+                  r'\s+android:(?:label|icon|roundIcon)="[^"]*"',
+                  '',
+                  match.group(1)
+              )
+              return '<application' + attrs + \
+                  ' android:label="MobileBlender"' + \
+                  ' android:icon="@mipmap/mobileblender_icon"' + \
+                  ' android:roundIcon="@mipmap/mobileblender_icon_round">'
+
+          text, count = re.subn(
+              r'<application\b([^>]*)>',
+              patch,
+              text,
+              count=1
+          )
+
+          if count != 1:
+              raise SystemExit("Application tag tidak ditemukan")
+
+          manifest.write_text(text)
+          PY
 
       - name: Fix Java Kotlin Version
         run: |
@@ -50,7 +85,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Mobile-Blender-APK
+          name: MobileBlender-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          
