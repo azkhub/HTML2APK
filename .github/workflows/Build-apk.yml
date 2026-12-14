@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'index.html'
+      - 'MainActivity.kt'
       - 'Mobile_Blender_Ready_For_GitHub.zip'
       - 'MobileBlender_Icon_Overlay.zip'
       - '.github/workflows/Build-apk.yml'
@@ -20,6 +21,11 @@ jobs:
 
       - name: Extract Android project
         run: unzip -o Mobile_Blender_Ready_For_GitHub.zip -d .
+
+      - name: Install native WebView bridge
+        run: |
+          mkdir -p app/src/main/java/com/azk/webapp
+          cp MainActivity.kt app/src/main/java/com/azk/webapp/MainActivity.kt
 
       - name: Use latest root HTML
         run: |
@@ -37,27 +43,34 @@ jobs:
           manifest = Path("app/src/main/AndroidManifest.xml")
           text = manifest.read_text()
 
+          if "android.permission.WRITE_EXTERNAL_STORAGE" not in text:
+              text = text.replace(
+                  "<manifest ",
+                  '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />\n<!-- ',
+                  1
+              ) if "<manifest " in text and "xmlns:android" not in text else text
+              if "android.permission.WRITE_EXTERNAL_STORAGE" not in text:
+                  text = re.sub(
+                      r'(<manifest\\b[^>]*>)',
+                      r'\\1\\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />',
+                      text,
+                      count=1
+                  )
+
           def patch(match):
               attrs = re.sub(
-                  r'\s+android:(?:label|icon|roundIcon)="[^"]*"',
+                  r'\\s+android:(?:label|icon|roundIcon)="[^"]*"',
                   '',
                   match.group(1)
               )
-              return '<application' + attrs + \
-                  ' android:label="MobileBlender"' + \
-                  ' android:icon="@mipmap/mobileblender_icon"' + \
+              return '<application' + attrs + \\
+                  ' android:label="MobileBlender"' + \\
+                  ' android:icon="@mipmap/mobileblender_icon"' + \\
                   ' android:roundIcon="@mipmap/mobileblender_icon_round">'
 
-          text, count = re.subn(
-              r'<application\b([^>]*)>',
-              patch,
-              text,
-              count=1
-          )
-
+          text, count = re.subn(r'<application\\b([^>]*)>', patch, text, count=1)
           if count != 1:
               raise SystemExit("Application tag tidak ditemukan")
-
           manifest.write_text(text)
           PY
 
