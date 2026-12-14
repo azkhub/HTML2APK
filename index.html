@@ -998,3 +998,2374 @@
       return { x, y, z };
     }
 
+    function subdivideList(tris) {
+      const out = [];
+      const mid = (a, b) => v3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5);
+      for (const [a, b, c] of tris) {
+        const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
+        out.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]);
+      }
+      return out;
+    }
+
+    function buildPrimitiveTris(kind) {
+      const t = (kind || "cube").toLowerCase();
+      const tris = [];
+      const quad = (a, b, c, d) => tris.push([a, b, c], [a, c, d]);
+
+      if (t === "ramp") {
+        const s = 0.75;
+        const fBL = v3(-s, -s, s), fBR = v3(s, -s, s), fTR = v3(s, s * 0.45, -s), fTL = v3(-s, s * 0.45, -s);
+        const bBL = v3(-s, -s, -s), bBR = v3(s, -s, -s);
+        quad(fBL, fBR, fTR, fTL);
+        quad(bBL, bBR, fBR, fBL);
+        quad(bBR, bBL, fTL, fTR);
+        tris.push([fBL, fTL, bBL], [fBR, bBR, fTR]);
+        return tris;
+      }
+
+      if (t === "icosphere") {
+        const phi = (1 + Math.sqrt(5)) / 2, r = 0.85;
+        const pts = [
+          [-1, phi, 0], [1, phi, 0], [-1, -phi, 0], [1, -phi, 0],
+          [0, -1, phi], [0, 1, phi], [0, -1, -phi], [0, 1, -phi],
+          [phi, 0, -1], [phi, 0, 1], [-phi, 0, -1], [-phi, 0, 1]
+        ].map(([x, y, z]) => vMul(vNorm(v3(x, y, z)), r));
+        const faces = [
+          [0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],
+          [1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],
+          [3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],
+          [4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]
+        ];
+        faces.forEach(([a, b, c]) => tris.push([pts[a], pts[b], pts[c]]));
+        return subdivideList(tris);
+      }
+
+      if (t === "uvsphere") {
+        const uSeg = 16, vSeg = 10, r = 0.82;
+        for (let i = 0; i < vSeg; i++) {
+          const v0 = (i / vSeg) * Math.PI, v1 = ((i + 1) / vSeg) * Math.PI;
+          for (let j = 0; j < uSeg; j++) {
+            const u0 = (j / uSeg) * Math.PI * 2, u1 = ((j + 1) / uSeg) * Math.PI * 2;
+            const p00 = v3(r * Math.sin(v0) * Math.cos(u0), r * Math.cos(v0), r * Math.sin(v0) * Math.sin(u0));
+            const p10 = v3(r * Math.sin(v0) * Math.cos(u1), r * Math.cos(v0), r * Math.sin(v0) * Math.sin(u1));
+            const p11 = v3(r * Math.sin(v1) * Math.cos(u1), r * Math.cos(v1), r * Math.sin(v1) * Math.sin(u1));
+            const p01 = v3(r * Math.sin(v1) * Math.cos(u0), r * Math.cos(v1), r * Math.sin(v1) * Math.sin(u0));
+            quad(p00, p10, p11, p01);
+          }
+        }
+        return tris;
+      }
+
+      if (t === "cylinder" || t === "cone") {
+        const seg = 18, h = 0.78, rBot = 0.7, rTop = t === "cone" ? 0.02 : 0.7;
+        const topC = v3(0, h, 0), botC = v3(0, -h, 0);
+        for (let j = 0; j < seg; j++) {
+          const a0 = (j / seg) * Math.PI * 2, a1 = ((j + 1) / seg) * Math.PI * 2;
+          const t0 = v3(rTop * Math.cos(a0), h, rTop * Math.sin(a0));
+          const t1 = v3(rTop * Math.cos(a1), h, rTop * Math.sin(a1));
+          const b0 = v3(rBot * Math.cos(a0), -h, rBot * Math.sin(a0));
+          const b1 = v3(rBot * Math.cos(a1), -h, rBot * Math.sin(a1));
+          quad(t0, t1, b1, b0);
+          tris.push([topC, t1, t0], [botC, b0, b1]);
+        }
+        return tris;
+      }
+
+      if (t === "torus") {
+        const R = 0.68, r = 0.25, uSeg = 18, vSeg = 10;
+        for (let i = 0; i < uSeg; i++) {
+          const u0 = (i / uSeg) * Math.PI * 2, u1 = ((i + 1) / uSeg) * Math.PI * 2;
+          for (let j = 0; j < vSeg; j++) {
+            const v0 = (j / vSeg) * Math.PI * 2, v1 = ((j + 1) / vSeg) * Math.PI * 2;
+            const pt = (u, v) => v3((R + r * Math.cos(v)) * Math.cos(u), r * Math.sin(v), (R + r * Math.cos(v)) * Math.sin(u));
+            quad(pt(u0, v0), pt(u1, v0), pt(u1, v1), pt(u0, v1));
+          }
+        }
+        return tris;
+      }
+
+      const s = 0.75;
+      const p000 = v3(-s,-s,-s), p100 = v3(s,-s,-s), p110 = v3(s,s,-s), p010 = v3(-s,s,-s);
+      const p001 = v3(-s,-s,s),  p101 = v3(s,-s,s),  p111 = v3(s,s,s),  p011 = v3(-s,s,s);
+      quad(p001, p101, p111, p011);
+      quad(p100, p000, p010, p110);
+      quad(p011, p111, p110, p010);
+      quad(p000, p100, p101, p001);
+      quad(p101, p100, p110, p111);
+      quad(p000, p001, p011, p010);
+      return subdivideList(tris);
+    }
+
+    function ensureMeshTris(m) {
+      if (!Array.isArray(m.localTris) || !m.localTris.length) {
+        m.localTris = buildPrimitiveTris(m.kind);
+      }
+      return m.localTris;
+    }
+
+    function deformPointByModifiers(pt) {
+      let { x, y, z } = pt;
+      const m = appState.modifiers;
+
+      if (m.bevelAmount > 0) {
+        const k = Math.min(0.35, m.bevelAmount * 0.25);
+        x *= (1 - k * 0.35);
+        y *= (1 - k * 0.35);
+        z *= (1 - k * 0.35);
+      }
+      if (m.shrinkwrap) {
+        const n = vNorm(v3(x, y, z));
+        const r = Math.hypot(x, y, z) || 0.75;
+        const blend = 0.45;
+        x = x * (1 - blend) + n.x * r * blend;
+        y = y * (1 - blend) + n.y * r * blend;
+        z = z * (1 - blend) + n.z * r * blend;
+      }
+      if (m.displaceAmp !== 0) {
+        const wave = Math.sin(x * 5.2 + y * 4.3) * Math.cos(z * 5.0) * m.displaceAmp * 0.28;
+        const n = vNorm(v3(x, y, z));
+        x += n.x * wave;
+        y += n.y * wave;
+        z += n.z * wave;
+      }
+      if (m.latticeBend !== 0) {
+        const bend = m.latticeBend * 0.35;
+        x += y * y * bend;
+        z += Math.sin(y * 2.5) * bend * 0.4;
+      }
+      if (appState.rigState.shapeKeyWave > 0) {
+        const w = appState.rigState.shapeKeyWave * 0.22;
+        x += Math.sin(y * 4 + appState.animPhase * 3) * w;
+        z += Math.cos(y * 4 + appState.animPhase * 3) * w;
+      }
+      if (appState.geoState.extrudeAmt > 0) {
+        const n = vNorm(v3(x, y, z));
+        x += n.x * appState.geoState.extrudeAmt * 0.22;
+        y += n.y * appState.geoState.extrudeAmt * 0.22;
+        z += n.z * appState.geoState.extrudeAmt * 0.22;
+      }
+      return v3(x, y, z);
+    }
+
+    function getWorldTris(m) {
+      const base = ensureMeshTris(m);
+      const pos = { ...(v3(...(m.position || [0, 0, 0]))) };
+      const sc = [...(m.scale || [1, 1, 1])];
+      const rot = [...(m.rotation || [0, 0, 0])];
+
+      if (appState.rigState.playingAnim) {
+        const t = appState.animPhase;
+        const style = appState.rigState.animStyle;
+        if (style === "bounce") pos.y += Math.abs(Math.sin(t * 3.0)) * 0.45;
+        else if (style === "spin") rot[1] += t * 1.4;
+        else if (style === "wave") { rot[2] += Math.sin(t * 2.6) * 0.24; sc[1] = (sc[1] || 1) * (1 + Math.sin(t * 4) * 0.08); }
+        else rot[1] += Math.sin(t * 2.2) * 0.16;
+      }
+
+      const list = [];
+      const arrCount = Math.max(1, Math.min(6, appState.modifiers.arrayCount || 1));
+
+      for (let aIdx = 0; aIdx < arrCount; aIdx++) {
+        const arrOffset = v3(aIdx * 1.35 * (sc[0] || 1), 0, 0);
+        for (const [a, b, c] of base) {
+          const da = deformPointByModifiers(a);
+          const db = deformPointByModifiers(b);
+          const dc = deformPointByModifiers(c);
+          const wa = vAdd(vAdd(rotEuler(v3(da.x * sc[0], da.y * sc[1], da.z * sc[2]), rot), pos), arrOffset);
+          const wb = vAdd(vAdd(rotEuler(v3(db.x * sc[0], db.y * sc[1], db.z * sc[2]), rot), pos), arrOffset);
+          const wc = vAdd(vAdd(rotEuler(v3(dc.x * sc[0], dc.y * sc[1], dc.z * sc[2]), rot), pos), arrOffset);
+          list.push([wa, wb, wc]);
+
+          if (appState.modifiers.mirror) {
+            list.push([v3(-wa.x, wa.y, wa.z), v3(-wc.x, wc.y, wc.z), v3(-wb.x, wb.y, wb.z)]);
+          }
+          if (appState.modifiers.solidify) {
+            const n = vNorm(vCross(vSub(wb, wa), vSub(wc, wa)));
+            const off = vMul(n, -0.09);
+            list.push([vAdd(wa, off), vAdd(wc, off), vAdd(wb, off)]);
+          }
+        }
+      }
+
+      if (appState.modifiers.decimate && list.length > 64) {
+        return list.filter((_, i) => i % 2 === 0);
+      }
+      return list;
+    }
+
+    function getLocalBasis(m) {
+      const r = m.rotation || [0, 0, 0];
+      return {
+        x: vNorm(rotEuler(v3(1, 0, 0), r)),
+        y: vNorm(rotEuler(v3(0, 1, 0), r)),
+        z: vNorm(rotEuler(v3(0, 0, 1), r))
+      };
+    }
+
+    // =========================================================================
+    // 3. KAMERA, WORLD-SPACE LOCKED SINGLE-SIDE SCALE & INTUITIVE ROTATE
+    // =========================================================================
+    let camYaw = 0.65, camPitch = 0.55, camDist = 7.2, camTarget = v3(0, 0.5, 0);
+    let gizmoHandles = [];
+    let activeDrag = null, dragOriginPx = { x: 0, y: 0 }, dragBaseMesh = null;
+    let sculptingActive = false, pointerScreen = null;
+
+    function getCamera(w, h) {
+      const p = Math.max(0.08, Math.min(Math.PI * 0.48, camPitch));
+      const eye = v3(
+        camTarget.x + camDist * Math.sin(p) * Math.sin(camYaw),
+        camTarget.y + camDist * Math.cos(p),
+        camTarget.z + camDist * Math.sin(p) * Math.cos(camYaw)
+      );
+      const fwd = vNorm(vSub(camTarget, eye));
+      const right = vNorm(vCross(fwd, v3(0, 1, 0)));
+      const up = vNorm(vCross(right, fwd));
+      const scale = Math.min(w, h) * 0.78;
+      return { eye, fwd, right, up, scale, w, h };
+    }
+
+    function projectPt(pt, cam) {
+      const rel = vSub(pt, cam.eye);
+      const cx = vDot(rel, cam.right);
+      const cy = vDot(rel, cam.up);
+      const cz = Math.max(0.25, vDot(rel, cam.fwd));
+      const s = cam.scale / cz;
+      return { x: cam.w * 0.5 + cx * s, y: cam.h * 0.5 - cy * s, z: cz };
+    }
+
+    function resetViewCamera() {
+      camTarget = v3(0, 0.5, 0);
+      camYaw = 0.65; camPitch = 0.55; camDist = 7.2;
+      drawScene();
+    }
+
+    function snapCameraAxis(axis, sign = 1) {
+      camTarget = v3(0, 0.5, 0);
+      camDist = 6.6;
+      if (axis === "x") {
+        camYaw = sign >= 0 ? 1.57 : -1.57;
+        camPitch = 1.38;
+      } else if (axis === "y") {
+        camYaw = 0.01;
+        camPitch = sign >= 0 ? 0.14 : Math.PI * 0.47;
+      } else if (axis === "z") {
+        camYaw = sign >= 0 ? 0.01 : Math.PI;
+        camPitch = 1.38;
+      }
+      drawScene();
+    }
+
+    function applySingleSideScaleDelta(mesh, baseMesh, axis, sign, delta) {
+      const axIdx = axis === "x" ? 0 : axis === "y" ? 1 : 2;
+      const baseScaleArr = baseMesh ? baseMesh.scale : (mesh.scale || [1, 1, 1]);
+      const basePosArr = baseMesh ? baseMesh.position : (mesh.position || [0, 0, 0]);
+      const rot = mesh.rotation || (baseMesh ? baseMesh.rotation : [0, 0, 0]);
+
+      const baseScaleVal = Math.max(0.05, baseScaleArr[axIdx] || 1);
+      const nextScaleVal = Math.max(0.05, Math.round((baseScaleVal + delta) * 100) / 100);
+      const appliedDelta = Math.round((nextScaleVal - baseScaleVal) * 100) / 100;
+
+      const basis = {
+        x: vNorm(rotEuler(v3(1, 0, 0), rot)),
+        y: vNorm(rotEuler(v3(0, 1, 0), rot)),
+        z: vNorm(rotEuler(v3(0, 0, 1), rot))
+      };
+      const axisDirWorld = axIdx === 0 ? basis.x : axIdx === 1 ? basis.y : basis.z;
+      const unitHalfSpan = 0.75;
+      const baseHalfAxisLen = baseScaleVal * unitHalfSpan;
+      const newHalfAxisLen = nextScaleVal * unitHalfSpan;
+
+      const baseCenter = v3(basePosArr[0] || 0, basePosArr[1] || 0, basePosArr[2] || 0);
+      const oppositeFaceWorld = vSub(baseCenter, vMul(axisDirWorld, sign * baseHalfAxisLen));
+      const newCenter = vAdd(oppositeFaceWorld, vMul(axisDirWorld, sign * newHalfAxisLen));
+
+      const nextScale = [...baseScaleArr];
+      nextScale[axIdx] = nextScaleVal;
+      mesh.scale = nextScale;
+      mesh.position = [
+        Math.round(newCenter.x * 100) / 100,
+        Math.round(newCenter.y * 100) / 100,
+        Math.round(newCenter.z * 100) / 100
+      ];
+      return appliedDelta;
+    }
+
+    function nudgeSingleSide(axis, sign, stepDelta) {
+      const m = appState.meshes[appState.selectedIdx];
+      if (!m) { showToast("Pilih objek dulu"); return; }
+      recordUndo();
+      const applied = applySingleSideScaleDelta(m, null, axis, sign, stepDelta);
+      persistState();
+      syncItemEditor();
+      drawScene();
+      showToast(`1-Sisi ${axis.toUpperCase()}${sign > 0 ? "+" : "-"} (${applied >= 0 ? "+" : ""}${applied.toFixed(2)})`);
+      logEvent("Skala 1-Sisi", `${m.name} sisi ${axis.toUpperCase()}${sign > 0 ? "+" : "-"} delta ${applied.toFixed(2)}`);
+    }
+
+    function drawSingleSideHighlight(ctx, cam, mesh) {
+      if (!activeDrag || activeDrag.kind !== "scale" || !mesh || mesh.hidden) return;
+      const center = v3(...(mesh.position || [0, 0, 0]));
+      const sc = mesh.scale || [1, 1, 1];
+      const axIdx = activeDrag.axis === "x" ? 0 : activeDrag.axis === "y" ? 1 : 2;
+      const basis = getLocalBasis(mesh);
+      const axisDirWorld = axIdx === 0 ? basis.x : axIdx === 1 ? basis.y : basis.z;
+      const halfAxisLen = 0.75 * (sc[axIdx] || 1);
+
+      const oppositeFaceWorld = vSub(center, vMul(axisDirWorld, activeDrag.sign * halfAxisLen));
+      const pulledFaceWorld = vAdd(center, vMul(axisDirWorld, activeDrag.sign * (halfAxisLen + 0.35)));
+
+      const pAnchor = projectPt(oppositeFaceWorld, cam);
+      const pTip = projectPt(pulledFaceWorld, cam);
+
+      ctx.save();
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(pAnchor.x, pAnchor.y);
+      ctx.lineTo(pTip.x, pTip.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#4ade80";
+      ctx.beginPath();
+      ctx.arc(pAnchor.x, pAnchor.y, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawGizmoHandles(ctx, cam, mesh) {
+      gizmoHandles = [];
+      if (!mesh || mesh.hidden || appState.tool === "select" || appState.tool === "sculpt" || appState.tool === "pan") return;
+
+      const center = v3(...(mesh.position || [0, 0, 0]));
+      const ax = getLocalBasis(mesh);
+      const sc = mesh.scale || [1, 1, 1];
+      const half = { x: 0.75 * sc[0], y: 0.75 * sc[1], z: 0.75 * sc[2] };
+
+      const dirs = [
+        { axis: "x", sign: 1, dir: ax.x, color: "#ef4444", len: half.x },
+        { axis: "x", sign: -1, dir: vMul(ax.x, -1), color: "#ef4444", len: half.x },
+        { axis: "y", sign: 1, dir: ax.y, color: "#22c55e", len: half.y },
+        { axis: "y", sign: -1, dir: vMul(ax.y, -1), color: "#22c55e", len: half.y },
+        { axis: "z", sign: 1, dir: ax.z, color: "#3b82f6", len: half.z },
+        { axis: "z", sign: -1, dir: vMul(ax.z, -1), color: "#3b82f6", len: half.z }
+      ];
+
+      if (appState.tool === "move") {
+        for (const d of dirs) {
+          const p0 = projectPt(vAdd(center, vMul(d.dir, d.len)), cam);
+          const p1 = projectPt(vAdd(center, vMul(d.dir, d.len + 0.9)), cam);
+          const ang = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+          ctx.strokeStyle = d.color; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+
+          ctx.fillStyle = d.color;
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p1.x - 12 * Math.cos(ang - 0.36), p1.y - 12 * Math.sin(ang - 0.36));
+          ctx.lineTo(p1.x - 12 * Math.cos(ang + 0.36), p1.y - 12 * Math.sin(ang + 0.36));
+          ctx.closePath(); ctx.fill();
+          gizmoHandles.push({ kind: "move", axis: d.axis, sign: d.sign, dir: d.dir, x: p1.x, y: p1.y });
+        }
+      } else if (appState.tool === "scale") {
+        for (const d of dirs) {
+          const isDragged = activeDrag && activeDrag.kind === "scale" && activeDrag.axis === d.axis && activeDrag.sign === d.sign;
+          const p0 = projectPt(vAdd(center, vMul(d.dir, d.len)), cam);
+          const p1 = projectPt(vAdd(center, vMul(d.dir, d.len + 0.45)), cam);
+          ctx.strokeStyle = isDragged ? "#facc15" : d.color;
+          ctx.lineWidth = isDragged ? 4 : 2.5;
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+
+          ctx.fillStyle = isDragged ? "#facc15" : d.color;
+          ctx.fillRect(p1.x - 7, p1.y - 7, 14, 14);
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.2;
+          ctx.strokeRect(p1.x - 7, p1.y - 7, 14, 14);
+          gizmoHandles.push({ kind: "scale", axis: d.axis, sign: d.sign, dir: d.dir, x: p1.x, y: p1.y });
+        }
+      } else if (appState.tool === "rotate" || appState.tool === "slope") {
+        const rad = Math.max(half.x, half.y, half.z) + 0.65;
+        const c2 = projectPt(center, cam);
+        const rings = [
+          { axis: "x", axisVec: ax.x, color: "#ef4444", u: ax.y, v: ax.z },
+          { axis: "y", axisVec: ax.y, color: "#22c55e", u: ax.x, v: ax.z },
+          { axis: "z", axisVec: ax.z, color: "#3b82f6", u: ax.x, v: ax.y }
+        ];
+        for (const rg of rings) {
+          const isRingDragged = activeDrag && activeDrag.kind === "rotate" && activeDrag.axis === rg.axis;
+          ctx.strokeStyle = isRingDragged ? "#facc15" : rg.color;
+          ctx.lineWidth = isRingDragged ? 4 : 2.8;
+          ctx.beginPath();
+          for (let i = 0; i <= 48; i++) {
+            const a = (i / 48) * Math.PI * 2;
+            const pt = vAdd(center, vAdd(vMul(rg.u, Math.cos(a) * rad), vMul(rg.v, Math.sin(a) * rad)));
+            const p2 = projectPt(pt, cam);
+            if (i === 0) ctx.moveTo(p2.x, p2.y); else ctx.lineTo(p2.x, p2.y);
+            if (i % 4 === 0 && i < 48) {
+              gizmoHandles.push({
+                kind: "rotate",
+                axis: rg.axis,
+                axisVec: rg.axisVec,
+                x: p2.x,
+                y: p2.y,
+                center2: c2
+              });
+            }
+          }
+          ctx.stroke();
+        }
+      }
+    }
+
+    function computeShaderShade(baseShade, wa, n, triIdx) {
+      let s = baseShade;
+      const sh = appState.shaderState;
+      const rd = appState.renderState;
+
+      if (sh.pattern === "checker") {
+        const chk = ((Math.floor((wa.x + 2) * sh.patternScale) + Math.floor((wa.y + 2) * sh.patternScale) + Math.floor((wa.z + 2) * sh.patternScale)) & 1);
+        s *= chk ? 1.18 : 0.72;
+      } else if (sh.pattern === "noise") {
+        const nz = Math.sin(wa.x * sh.patternScale * 1.7 + triIdx) * Math.cos(wa.z * sh.patternScale * 1.3);
+        s *= 1 + nz * 0.22;
+      } else if (sh.pattern === "voronoi") {
+        const cell = Math.abs(Math.sin(wa.x * sh.patternScale * 2.1) * Math.cos(wa.y * sh.patternScale * 2.1));
+        s *= 0.75 + cell * 0.45;
+      } else if (sh.pattern === "gradient") {
+        s *= 0.7 + Math.max(0, Math.min(1, (wa.y + 1.2) / 2.6)) * 0.55;
+      } else if (sh.pattern === "ao") {
+        s *= 0.65 + Math.max(0, n.y) * 0.45;
+      }
+
+      if (sh.glossyBoost > 0) {
+        const spec = Math.pow(Math.max(0, n.y * 0.7 + n.x * 0.5), 3);
+        s += spec * sh.glossyBoost * 0.45;
+      }
+      if (sh.fresnelRim > 0) {
+        const rim = 1 - Math.abs(n.z);
+        s += rim * sh.fresnelRim * 0.35;
+      }
+      if (sh.emission > 0) {
+        s = Math.max(s, 0.85 + sh.emission * 0.55);
+      }
+      if (rd.aoOn) {
+        s *= 0.88 + Math.max(0, n.y) * 0.16;
+      }
+      if (rd.bloomOn && s > 1.05) {
+        s += 0.14;
+      }
+      return s * rd.exposure;
+    }
+
+    function drawScene() {
+      const canvas = document.getElementById("studio-canvas");
+      const wrap = document.getElementById("viewport-box");
+      if (!canvas || !wrap) return;
+      const w = Math.max(220, wrap.clientWidth || 360);
+      const h = Math.max(180, wrap.clientHeight || 280);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+
+      const ctx = canvas.getContext("2d");
+      const cam = getCamera(w, h);
+      const rd = appState.renderState;
+
+      if (rd.hdriOn) {
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, "#1e3a5f");
+        grad.addColorStop(0.55, "#262626");
+        grad.addColorStop(1, "#171717");
+        ctx.fillStyle = grad;
+      } else {
+        ctx.fillStyle = rd.engine === "cycles" ? "#191c24" : "#242424";
+      }
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.lineWidth = 1;
+      for (let g = -7; g <= 7; g++) {
+        ctx.strokeStyle = g === 0 ? "rgba(225,75,75,0.65)" : "rgba(255,255,255,0.09)";
+        const a1 = projectPt(v3(-7, 0, g), cam), a2 = projectPt(v3(7, 0, g), cam);
+        ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke();
+
+        ctx.strokeStyle = g === 0 ? "rgba(85,205,80,0.65)" : "rgba(255,255,255,0.09)";
+        const b1 = projectPt(v3(g, 0, -7), cam), b2 = projectPt(v3(g, 0, 7), cam);
+        ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
+      }
+
+      const cur = projectPt(v3(0, 0, 0), cam);
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(cur.x, cur.y, 8, 0, Math.PI * 2); ctx.stroke();
+
+      const sel = appState.meshes[appState.selectedIdx];
+      const selectedSet = new Set(appState.selectedIds || []);
+      const lightDir = rd.threePointOn ? vNorm(v3(0.75, 0.95, 0.55)) : vNorm(v3(0.55, 0.9, 0.65));
+      const faces = [];
+
+      appState.meshes.forEach((m) => {
+        if (m.hidden) return;
+        const isPrimary = sel && m.id === sel.id;
+        const isMulti = selectedSet.has(m.id);
+        const hex = (m.color || "#b8b8b8").replace("#", "");
+        let r = parseInt(hex.slice(0, 2), 16) || 184;
+        let g = parseInt(hex.slice(2, 4), 16) || 184;
+        let b = parseInt(hex.slice(4, 6), 16) || 184;
+
+        if (appState.shaderState.metallic > 0.5) {
+          r = Math.min(255, Math.round(r * 0.92 + 24));
+          g = Math.min(255, Math.round(g * 0.95 + 18));
+          b = Math.min(255, Math.round(b * 1.05 + 10));
+        }
+
+        const worldTris = getWorldTris(m);
+        worldTris.forEach(([wa, wb, wc], tIdx) => {
+          const n = vNorm(vCross(vSub(wb, wa), vSub(wc, wa)));
+          const pa = projectPt(wa, cam), pb = projectPt(wb, cam), pc = projectPt(wc, cam);
+          const rawShade = 0.42 + 0.58 * Math.max(0, vDot(n, lightDir));
+          const shade = computeShaderShade(rawShade, wa, n, tIdx);
+          const alpha = appState.shading === "xray" ? 0.36 : Math.max(0.18, Math.min(1, appState.shaderState.alpha));
+
+          faces.push({
+            pts: [pa, pb, pc],
+            depth: (pa.z + pb.z + pc.z) / 3,
+            fill: `rgba(${Math.min(255, Math.round(r * shade))},${Math.min(255, Math.round(g * shade))},${Math.min(255, Math.round(b * shade))},${alpha.toFixed(2)})`,
+            isPrimary,
+            isMulti
+          });
+        });
+
+        if (isPrimary && appState.geoState.scatterOn) {
+          const c = v3(...(m.position || [0, 0, 0]));
+          const rad = appState.geoState.scatterRadius || 1.25;
+          for (let i = 0; i < appState.geoState.scatterCount; i++) {
+            const ang = (i / appState.geoState.scatterCount) * Math.PI * 2 + appState.animPhase * 0.25;
+            const pCenter = vAdd(c, v3(Math.cos(ang) * rad, 0.22 + Math.sin(i * 1.7) * 0.12, Math.sin(ang) * rad));
+            const p0 = projectPt(vAdd(pCenter, v3(-0.07, -0.07, 0)), cam);
+            const p1 = projectPt(vAdd(pCenter, v3(0.07, -0.07, 0)), cam);
+            const p2 = projectPt(vAdd(pCenter, v3(0, 0.11, 0)), cam);
+            faces.push({ pts: [p0, p1, p2], depth: p0.z, fill: "#ff9900", isPrimary: false, isMulti: false });
+          }
+        }
+      });
+
+      faces.sort((a, b) => b.depth - a.depth);
+      for (const f of faces) {
+        ctx.beginPath();
+        ctx.moveTo(f.pts[0].x, f.pts[0].y);
+        ctx.lineTo(f.pts[1].x, f.pts[1].y);
+        ctx.lineTo(f.pts[2].x, f.pts[2].y);
+        ctx.closePath();
+        if (appState.shading !== "wire") {
+          ctx.fillStyle = f.fill;
+          ctx.fill();
+        }
+        ctx.strokeStyle = appState.shading === "wire"
+          ? f.fill
+          : (f.isPrimary ? "rgba(255,153,0,0.45)" : (f.isMulti ? "rgba(96,165,250,0.42)" : "rgba(18,18,18,0.22)"));
+        ctx.lineWidth = appState.shading === "wire" ? 1 : 0.65;
+        ctx.stroke();
+      }
+
+      if (appState.rigState.bonesOn && sel && !sel.hidden) {
+        const basePos = v3(...(sel.position || [0, 0, 0]));
+        const pRoot = projectPt(vAdd(basePos, v3(0, -0.5, 0)), cam);
+        const pMid = projectPt(vAdd(basePos, v3(0, 0.25, 0)), cam);
+        const pTip = projectPt(vAdd(basePos, v3(0, 0.95, 0)), cam);
+        ctx.strokeStyle = "#4ade80"; ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(pRoot.x, pRoot.y);
+        ctx.lineTo(pMid.x, pMid.y);
+        ctx.lineTo(pTip.x, pTip.y);
+        ctx.stroke();
+
+        ctx.fillStyle = appState.rigState.ikOn ? "#facc15" : "#4ade80";
+        [pRoot, pMid, pTip].forEach((pt) => {
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+
+      if (appState.rigState.motionPathOn && sel && !sel.hidden) {
+        const c = v3(...(sel.position || [0, 0, 0]));
+        ctx.save();
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        for (let i = 0; i <= 36; i++) {
+          const a = (i / 36) * Math.PI * 2;
+          const p2 = projectPt(vAdd(c, v3(Math.cos(a) * 1.1, 0, Math.sin(a) * 1.1)), cam);
+          if (i === 0) ctx.moveTo(p2.x, p2.y); else ctx.lineTo(p2.x, p2.y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (rd.volumetricsOn || rd.dofOn) {
+        const radGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.7);
+        radGrad.addColorStop(0, "rgba(255,255,255,0)");
+        radGrad.addColorStop(1, rd.volumetricsOn ? "rgba(148,163,184,0.22)" : "rgba(10,10,10,0.35)");
+        ctx.fillStyle = radGrad;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      if (sel) {
+        drawSingleSideHighlight(ctx, cam, sel);
+        drawGizmoHandles(ctx, cam, sel);
+      }
+
+      if (appState.tool === "sculpt" && pointerScreen) {
+        ctx.strokeStyle = "#ff9900"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(pointerScreen.x, pointerScreen.y, appState.brushRadius, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      updateHudText();
+    }
+
+    // =========================================================================
+    // 4. PAHAT (20 BRUSHES) & INTERAKSI POINTER/TOUCH
+    // =========================================================================
+    function applySculptAtScreen(px, py, cam) {
+      const m = appState.meshes[appState.selectedIdx];
+      if (!m || m.hidden) return;
+      const tris = ensureMeshTris(m);
+      const pos = v3(...(m.position || [0, 0, 0]));
+      const sc = m.scale || [1, 1, 1];
+      const rot = m.rotation || [0, 0, 0];
+      const rPx = appState.brushRadius;
+      const amt = appState.brushStrength * 0.04;
+      const bName = (appState.skillTool || "Draw").toLowerCase();
+
+      for (const tri of tris) {
+        for (const p of tri) {
+          const wp = vAdd(rotEuler(v3(p.x * sc[0], p.y * sc[1], p.z * sc[2]), rot), pos);
+          const scr = projectPt(wp, cam);
+          const d = Math.hypot(scr.x - px, scr.y - py);
+          if (d < rPx) {
+            const f = 1 - d / rPx;
+            const n = vNorm(p);
+
+            if (bName.includes("smooth")) {
+              p.x *= 1 - f * 0.08 * appState.brushStrength;
+              p.y *= 1 - f * 0.08 * appState.brushStrength;
+              p.z *= 1 - f * 0.08 * appState.brushStrength;
+            } else if (bName.includes("flatten") || bName.includes("scrape")) {
+              p.y = p.y * (1 - f * 0.14) + 0.15 * f * 0.14;
+            } else if (bName.includes("crease") || bName.includes("pinch")) {
+              p.x -= n.x * amt * f * 1.25;
+              p.y -= n.y * amt * f * 1.25;
+              p.z -= n.z * amt * f * 1.25;
+            } else if (bName.includes("snake") || bName.includes("hook") || bName.includes("grab") || bName.includes("pose")) {
+              p.x += n.x * amt * f * 1.75;
+              p.y += amt * f * 1.4;
+              p.z += n.z * amt * f * 1.75;
+            } else if (bName.includes("blob") || bName.includes("inflate")) {
+              const pulse = 1 + Math.sin(f * Math.PI) * 0.35;
+              p.x += n.x * amt * f * pulse;
+              p.y += n.y * amt * f * pulse;
+              p.z += n.z * amt * f * pulse;
+            } else if (bName.includes("sharp")) {
+              p.x += n.x * amt * f * f * 1.9;
+              p.y += n.y * amt * f * f * 1.9;
+              p.z += n.z * amt * f * f * 1.9;
+            } else {
+              p.x += n.x * amt * f;
+              p.y += n.y * amt * f;
+              p.z += n.z * amt * f;
+            }
+          }
+        }
+      }
+    }
+
+    let activePointers = new Map(), pinchDistance = 0;
+
+    function quantize(v, step) {
+      if (!appState.snap || !step) return Math.round(v * 100) / 100;
+      return Math.round(v / step) * step;
+    }
+
+    function computeIntuitiveRotateDeg(px, py, hit, cam) {
+      const c2 = hit.center2;
+      const startAng = hit.startAng;
+      const curAng = Math.atan2(py - c2.y, px - c2.x);
+      let screenDelta = curAng - startAng;
+      while (screenDelta > Math.PI) screenDelta -= Math.PI * 2;
+      while (screenDelta < -Math.PI) screenDelta += Math.PI * 2;
+
+      const axisVec = hit.axisVec || v3(0, 1, 0);
+      const facingCam = vDot(axisVec, cam.fwd);
+      const signFix = facingCam >= 0 ? 1 : -1;
+      const rawDeg = ((screenDelta * signFix) * 180) / Math.PI;
+      return appState.snap ? Math.round(rawDeg / appState.snapAngle) * appState.snapAngle : Math.round(rawDeg * 100) / 100;
+    }
+
+    function initCanvasPointer() {
+      const canvas = document.getElementById("studio-canvas");
+      const wrap = document.getElementById("viewport-box");
+      const readout = document.getElementById("live-readout");
+      if (!canvas || !wrap || !readout) return;
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+      canvas.addEventListener("pointerdown", (e) => {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, btn: e.button });
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+
+        if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          pinchDistance = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          activeDrag = null; sculptingActive = false;
+          return;
+        }
+
+        const r = wrap.getBoundingClientRect();
+        const px = e.clientX - r.left, py = e.clientY - r.top;
+        pointerScreen = { x: px, y: py };
+        const cam = getCamera(r.width, r.height);
+        const sel = appState.meshes[appState.selectedIdx];
+
+        if (appState.tool === "sculpt" && sel && !sel.hidden && e.button !== 2) {
+          recordUndo();
+          sculptingActive = true;
+          applySculptAtScreen(px, py, cam);
+          drawScene();
+          return;
+        }
+
+        if (sel && !sel.hidden && gizmoHandles.length && e.button !== 2) {
+          let hit = null, best = 28;
+          for (const h of gizmoHandles) {
+            const d = Math.hypot(px - h.x, py - h.y);
+            if (d < best) { best = d; hit = h; }
+          }
+          if (hit) {
+            recordUndo();
+            dragOriginPx = { x: px, y: py };
+            dragBaseMesh = {
+              position: [...(sel.position || [0, 0, 0])],
+              scale: [...(sel.scale || [1, 1, 1])],
+              rotation: [...(sel.rotation || [0, 0, 0])]
+            };
+            activeDrag = { ...hit };
+            if (hit.kind === "rotate" && hit.center2) {
+              activeDrag.startAng = Math.atan2(py - hit.center2.y, px - hit.center2.x);
+            }
+            readout.classList.remove("hidden");
+            readout.textContent = hit.kind === "scale" ? "Scale: +0.00" : hit.kind === "move" ? "Move: +0.00" : "Rotate: +0.00°";
+            return;
+          }
+        }
+
+        let found = -1, minD = 42;
+        for (let i = appState.meshes.length - 1; i >= 0; i--) {
+          const m = appState.meshes[i];
+          if (m.hidden) continue;
+          const p2 = projectPt(v3(...(m.position || [0, 0, 0])), cam);
+          const d = Math.hypot(px - p2.x, py - p2.y);
+          if (d < minD) { minD = d; found = i; }
+        }
+        if (found >= 0 && e.button !== 2) pickMesh(found);
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        const prev = activePointers.get(e.pointerId);
+        const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, btn: prev.btn });
+
+        if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (pinchDistance > 0) camDist = Math.max(2.2, Math.min(24, camDist + (pinchDistance - d) * 0.02));
+          pinchDistance = d;
+          drawScene();
+          return;
+        }
+
+        const r = wrap.getBoundingClientRect();
+        const px = e.clientX - r.left, py = e.clientY - r.top;
+        pointerScreen = { x: px, y: py };
+        const cam = getCamera(r.width, r.height);
+        const sel = appState.meshes[appState.selectedIdx];
+
+        if (sculptingActive && sel) {
+          applySculptAtScreen(px, py, cam);
+          drawScene();
+          return;
+        }
+
+        if (activeDrag && sel && dragBaseMesh) {
+          if (activeDrag.kind === "move") {
+            const p0 = projectPt(v3(...dragBaseMesh.position), cam);
+            const p1 = projectPt(vAdd(v3(...dragBaseMesh.position), activeDrag.dir), cam);
+            const ax2 = { x: p1.x - p0.x, y: p1.y - p0.y };
+            const len = Math.hypot(ax2.x, ax2.y) || 1;
+            const projPx = ((px - dragOriginPx.x) * ax2.x + (py - dragOriginPx.y) * ax2.y) / len;
+            const deltaM = quantize(projPx / len, appState.snapMove);
+            const dv = vMul(activeDrag.dir, deltaM);
+            sel.position = [
+              Math.round((dragBaseMesh.position[0] + dv.x) * 100) / 100,
+              Math.round((dragBaseMesh.position[1] + dv.y) * 100) / 100,
+              Math.round((dragBaseMesh.position[2] + dv.z) * 100) / 100
+            ];
+            readout.textContent = `Move: ${deltaM >= 0 ? "+" : ""}${deltaM.toFixed(2)}`;
+          } else if (activeDrag.kind === "scale") {
+            const p0 = projectPt(v3(...dragBaseMesh.position), cam);
+            const p1 = projectPt(vAdd(v3(...dragBaseMesh.position), activeDrag.dir), cam);
+            const ax2 = { x: p1.x - p0.x, y: p1.y - p0.y };
+            const len = Math.hypot(ax2.x, ax2.y) || 1;
+            const projPx = ((px - dragOriginPx.x) * ax2.x + (py - dragOriginPx.y) * ax2.y) / len;
+            const rawDelta = projPx / len;
+            const snappedDelta = appState.snap ? Math.round(rawDelta / appState.snapMove) * appState.snapMove : Math.round(rawDelta * 100) / 100;
+            const appliedDelta = applySingleSideScaleDelta(sel, dragBaseMesh, activeDrag.axis, activeDrag.sign, snappedDelta);
+            readout.textContent = `Scale: ${appliedDelta >= 0 ? "+" : ""}${appliedDelta.toFixed(2)}`;
+          } else if (activeDrag.kind === "rotate" && activeDrag.center2) {
+            const deg = computeIntuitiveRotateDeg(px, py, activeDrag, cam);
+            const axIdx = activeDrag.axis === "x" ? 0 : activeDrag.axis === "y" ? 1 : 2;
+            const nextRot = [...dragBaseMesh.rotation];
+            nextRot[axIdx] = dragBaseMesh.rotation[axIdx] + (deg * Math.PI) / 180;
+            sel.rotation = nextRot;
+            readout.textContent = `Rotate: ${deg >= 0 ? "+" : ""}${deg.toFixed(2)}°`;
+          }
+          syncItemEditor();
+          drawScene();
+          return;
+        }
+
+        if (appState.tool === "pan" || prev.btn === 2 || e.shiftKey) {
+          const k = camDist * 0.0022;
+          camTarget = vAdd(camTarget, vAdd(vMul(cam.right, -dx * k), vMul(cam.up, dy * k)));
+        } else {
+          camYaw -= dx * 0.011;
+          camPitch -= dy * 0.011;
+        }
+        drawScene();
+      });
+
+      const onEnd = (e) => {
+        if (canvas.hasPointerCapture(e.pointerId)) {
+          try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+        }
+        activePointers.delete(e.pointerId);
+        if (activeDrag || sculptingActive) persistState();
+        activeDrag = null; sculptingActive = false; pinchDistance = 0;
+        readout.classList.add("hidden");
+        drawScene();
+      };
+
+      canvas.addEventListener("pointerup", onEnd);
+      canvas.addEventListener("pointercancel", onEnd);
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        camDist = Math.max(2.2, Math.min(24, camDist + e.deltaY * 0.007));
+        drawScene();
+      }, { passive: false });
+
+      window.addEventListener("resize", drawScene);
+    }
+
+    // =========================================================================
+    // 5. KONTROL UI & EKSEKUSI SEMUA 129 SKILL
+    // =========================================================================
+    function setTool(t) {
+      appState.tool = t;
+      ["select", "move", "scale", "rotate", "slope", "sculpt", "pan"].forEach((k) => {
+        document.getElementById(`gbtn-${k}`)?.classList.toggle("active", k === t);
+      });
+      drawScene();
+    }
+
+    function setShadingMode(mode) {
+      appState.shading = mode;
+      ["solid", "wire", "material", "xray"].forEach((k) => {
+        document.getElementById(`shade-${k}`)?.classList.toggle("active", k === mode);
+      });
+      drawScene();
+    }
+
+    function toggleSnapMode() {
+      appState.snap = !appState.snap;
+      document.getElementById("snap-btn")?.classList.toggle("active", appState.snap);
+      persistState();
+      updateHudText();
+    }
+
+    function toggleFullView() {
+      appState.fullView = !appState.fullView;
+      document.body.classList.toggle("full-view", appState.fullView);
+      document.getElementById("full-view-btn")?.classList.toggle("active", appState.fullView);
+      document.getElementById("full-view-hud")?.classList.toggle("hidden", !appState.fullView);
+      if (appState.fullView) {
+        appState.dockOpen = true;
+        document.getElementById("right-dock")?.classList.remove("hidden");
+      }
+      drawScene();
+    }
+
+    function toggleRightDock() {
+      appState.dockOpen = !appState.dockOpen;
+      document.getElementById("right-dock")?.classList.toggle("hidden", !appState.dockOpen);
+      document.getElementById("main-stage")?.classList.toggle("dock-closed", !appState.dockOpen);
+      document.getElementById("right-dock-btn")?.classList.toggle("active", appState.dockOpen);
+      drawScene();
+    }
+
+    function toggleInspectorTilt() {
+      appState.dockTilted = !appState.dockTilted;
+      document.getElementById("right-dock")?.classList.toggle("tilted-inspector", appState.dockTilted);
+      document.getElementById("tilt-dock-btn")?.classList.toggle("active", appState.dockTilted);
+      showToast(appState.dockTilted ? "Panel Inspector Dimiringkan" : "Panel Inspector Rata");
+    }
+
+    function openPanelTab(tab) {
+      if (!appState.dockOpen) toggleRightDock();
+      appState.activeTab = tab;
+      ["item", "skills", "mcp", "log"].forEach((k) => {
+        document.getElementById(`dtab-${k}`)?.classList.toggle("active", k === tab);
+        document.getElementById(`dbody-${k}`)?.classList.toggle("hidden", k !== tab);
+      });
+    }
+
+    function addPrimitive(kind) {
+      recordUndo();
+      const idx = appState.meshes.length;
+      const palette = ["#b8b8b8", "#ff9900", "#5b8def", "#4ade80", "#22d3ee", "#facc15"];
+      const labels = {
+        cube: "Kubus", icosphere: "Icosphere", uvsphere: "UV Sphere",
+        cylinder: "Silinder", cone: "Kerucut", torus: "Torus", ramp: "Bidang Miring"
+      };
+      const m = {
+        id: "obj_" + Date.now().toString(36) + "_" + idx,
+        name: `${labels[kind] || kind} #${idx + 1}`,
+        kind,
+        position: [((idx % 4) - 1.5) * 1.6, 0.75, (Math.floor(idx / 4) % 3 - 1) * 1.6],
+        scale: kind === "ramp" ? [1.5, 0.85, 1.5] : [1, 1, 1],
+        rotation: [0, 0, 0],
+        color: palette[idx % palette.length],
+        localTris: buildPrimitiveTris(kind)
+      };
+      appState.meshes.push(m);
+      appState.selectedIdx = appState.meshes.length - 1;
+      if (!appState.multiSelectMode) {
+        appState.selectedIds = [m.id];
+      } else {
+        syncSelectedIdsWithActive();
+      }
+      persistState();
+      refreshAllUI();
+      logEvent("Tambah", `Menambahkan ${m.name}`);
+    }
+
+    function toggleMultiSelectMode() {
+      appState.multiSelectMode = !appState.multiSelectMode;
+      syncSelectedIdsWithActive();
+      persistState();
+      renderSceneCollection();
+      updateExportScopeSummary();
+      drawScene();
+      showToast(appState.multiSelectMode ? "Mode Multi-Pilih Aktif" : "Mode Pilih Tunggal");
+    }
+
+    function pickMesh(i) {
+      const m = appState.meshes[i];
+      if (!m) return;
+      appState.selectedIdx = i;
+      if (appState.multiSelectMode) {
+        const set = new Set(appState.selectedIds || []);
+        if (set.has(m.id) && set.size > 1) {
+          set.delete(m.id);
+          const nextId = Array.from(set)[0];
+          const nextIdx = appState.meshes.findIndex((x) => x.id === nextId);
+          if (nextIdx >= 0) appState.selectedIdx = nextIdx;
+        } else {
+          set.add(m.id);
+        }
+        appState.selectedIds = Array.from(set);
+      } else {
+        appState.selectedIds = [m.id];
+      }
+      syncSelectedIdsWithActive();
+      persistState();
+      renderSceneCollection();
+      updateExportScopeSummary();
+      drawScene();
+    }
+
+    function toggleMeshVisibility(i) {
+      if (!appState.meshes[i]) return;
+      appState.meshes[i].hidden = !appState.meshes[i].hidden;
+      persistState();
+      renderSceneCollection();
+      drawScene();
+    }
+
+    function deleteActiveMesh() {
+      if (appState.selectedIdx < 0 || !appState.meshes[appState.selectedIdx]) return;
+      recordUndo();
+      const del = appState.meshes.splice(appState.selectedIdx, 1)[0];
+      appState.selectedIds = (appState.selectedIds || []).filter((id) => id !== del.id);
+      appState.selectedIdx = appState.meshes.length ? Math.min(appState.selectedIdx, appState.meshes.length - 1) : -1;
+      syncSelectedIdsWithActive();
+      persistState();
+      refreshAllUI();
+      logEvent("Hapus", `Menghapus ${del.name}`);
+    }
+
+    function clearSceneMeshes() {
+      recordUndo();
+      appState.meshes = [];
+      appState.selectedIdx = -1;
+      appState.selectedIds = [];
+      persistState();
+      refreshAllUI();
+      logEvent("Scene", "Semua objek dihapus");
+    }
+
+    function setSlopeAngle(deg) {
+      const m = appState.meshes[appState.selectedIdx];
+      if (!m) return;
+      recordUndo();
+      m.rotation = [(deg * Math.PI) / 180, m.rotation?.[1] || 0, m.rotation?.[2] || 0];
+      persistState();
+      syncItemEditor();
+      drawScene();
+      showToast(`Kemiringan ${deg}°`);
+    }
+
+    function syncItemEditor() {
+      const box = document.getElementById("item-editor");
+      const m = appState.meshes[appState.selectedIdx];
+      if (!box || !m) { box?.classList.add("hidden"); return; }
+      box.classList.remove("hidden");
+      document.getElementById("item-title").textContent = m.name;
+      document.getElementById("item-color").value = m.color || "#b8b8b8";
+      document.getElementById("in-px").value = Number(m.position?.[0] || 0).toFixed(2);
+      document.getElementById("in-py").value = Number(m.position?.[1] || 0).toFixed(2);
+      document.getElementById("in-pz").value = Number(m.position?.[2] || 0).toFixed(2);
+      document.getElementById("in-sx").value = Number(m.scale?.[0] || 1).toFixed(2);
+      document.getElementById("in-sy").value = Number(m.scale?.[1] || 1).toFixed(2);
+      document.getElementById("in-sz").value = Number(m.scale?.[2] || 1).toFixed(2);
+      document.getElementById("in-rx").value = String(Math.round((((m.rotation?.[0] || 0) * 180) / Math.PI) * 10) / 10);
+      document.getElementById("in-ry").value = String(Math.round((((m.rotation?.[1] || 0) * 180) / Math.PI) * 10) / 10);
+      document.getElementById("in-rz").value = String(Math.round((((m.rotation?.[2] || 0) * 180) / Math.PI) * 10) / 10);
+    }
+
+    function applyItemInputs() {
+      const m = appState.meshes[appState.selectedIdx];
+      if (!m) return;
+      recordUndo();
+      m.color = document.getElementById("item-color").value || m.color;
+      m.position = [
+        parseFloat(document.getElementById("in-px").value) || 0,
+        parseFloat(document.getElementById("in-py").value) || 0,
+        parseFloat(document.getElementById("in-pz").value) || 0
+      ];
+      m.scale = [
+        Math.max(0.05, parseFloat(document.getElementById("in-sx").value) || 1),
+        Math.max(0.05, parseFloat(document.getElementById("in-sy").value) || 1),
+        Math.max(0.05, parseFloat(document.getElementById("in-sz").value) || 1)
+      ];
+      m.rotation = [
+        ((parseFloat(document.getElementById("in-rx").value) || 0) * Math.PI) / 180,
+        ((parseFloat(document.getElementById("in-ry").value) || 0) * Math.PI) / 180,
+        ((parseFloat(document.getElementById("in-rz").value) || 0) * Math.PI) / 180
+      ];
+      persistState();
+      renderSceneCollection();
+      drawScene();
+    }
+
+    function onSkillSearchInput(query) {
+      appState.skillSearch = String(query || "").trim();
+      const q = appState.skillSearch.toLowerCase();
+      if (q) {
+        for (const [catKey, suite] of Object.entries(SKILL_SUITES)) {
+          const match = suite.tools.find((t) => t.toLowerCase().includes(q) || suite.title.toLowerCase().includes(q));
+          if (match) {
+            appState.category = catKey;
+            const catEl = document.getElementById("cat-select");
+            if (catEl) catEl.value = catKey;
+            break;
+          }
+        }
+      }
+      populateToolSelect();
+      renderSkillDetailBox();
+    }
+
+    function onCategoryChanged(catKey) {
+      appState.category = catKey;
+      const tools = SKILL_SUITES[catKey]?.tools || [];
+      appState.skillTool = tools[0] || "";
+      populateToolSelect();
+      renderSkillDetailBox();
+      if (catKey === "sculpt") setTool("sculpt");
+    }
+
+    function onSkillToolChanged(tName) {
+      appState.skillTool = tName;
+      renderSkillDetailBox();
+    }
+
+    function populateToolSelect() {
+      const sel = document.getElementById("tool-select");
+      if (!sel) return;
+      const allTools = SKILL_SUITES[appState.category]?.tools || [];
+      const q = (appState.skillSearch || "").toLowerCase();
+      const filtered = q ? allTools.filter((t) => t.toLowerCase().includes(q)) : allTools;
+      const list = filtered.length ? filtered : allTools;
+      if (!list.includes(appState.skillTool)) {
+        appState.skillTool = list[0] || "";
+      }
+      sel.innerHTML = list.map((t) => `<option value="${t}" ${t === appState.skillTool ? "selected" : ""}>${t}</option>`).join("");
+    }
+
+    function subdivideActive() {
+      const m = appState.meshes[appState.selectedIdx];
+      if (!m) { showToast("Pilih objek terlebih dahulu"); return; }
+      recordUndo();
+      if (m.localTris.length < 2400) m.localTris = subdivideList(m.localTris);
+      persistState();
+      drawScene();
+      showToast(`Subdivide: ${m.localTris.length} Tris`);
+    }
+
+    function pulseCurrentSkill() {
+      const m = appState.meshes[appState.selectedIdx];
+      if (!m) { showToast("Pilih objek dulu"); return; }
+      recordUndo();
+      const wrap = document.getElementById("viewport-box");
+      const cam = getCamera(wrap?.clientWidth || 360, wrap?.clientHeight || 280);
+      const centerScr = projectPt(v3(...(m.position || [0, 0.5, 0])), cam);
+      applySculptAtScreen(centerScr.x, centerScr.y, cam);
+      persistState();
+      drawScene();
+      showToast(`Efek 3D: ${appState.skillTool}`);
+      logEvent("Efek 3D", `${appState.skillTool} diterapkan pada ${m.name}`);
+    }
+
+    function executeCurrentSkill() {
+      const m = appState.meshes[appState.selectedIdx];
+      const cat = appState.category;
+      const tName = appState.skillTool;
+
+      if (cat === "sculpt") {
+        setTool("sculpt");
+        if (m && /inflate|blob/i.test(tName)) {
+          recordUndo();
+          m.localTris = m.localTris.map(([a, b, c]) => [a, b, c].map((p) => vAdd(p, vMul(vNorm(p), 0.06))));
+          persistState();
+        }
+        drawScene();
+        showToast(`Brush Pahat: ${tName}`);
+        logEvent("Sculpt", tName);
+        return;
+      }
+
+      if (cat === "modifiers") {
+        recordUndo();
+        const mod = appState.modifiers;
+        if (/mirror/i.test(tName)) mod.mirror = !mod.mirror;
+        else if (/subdivision|multiresolution/i.test(tName)) {
+          if (m && m.localTris.length < 2400) m.localTris = subdivideList(m.localTris);
+        } else if (/bevel/i.test(tName)) mod.bevelAmount = mod.bevelAmount > 0 ? 0 : 0.75;
+        else if (/boolean/i.test(tName) && m) {
+          m.localTris = m.localTris.filter((tri) => ((tri[0].x + tri[1].x + tri[2].x) / 3) > -0.35);
+        } else if (/remesh/i.test(tName) && m) {
+          m.localTris = buildPrimitiveTris("icosphere");
+        } else if (/decimate/i.test(tName)) mod.decimate = !mod.decimate;
+        else if (/weighted normal/i.test(tName)) mod.weightedNormal = !mod.weightedNormal;
+        else if (/shrinkwrap/i.test(tName)) mod.shrinkwrap = !mod.shrinkwrap;
+        else if (/solidify/i.test(tName)) mod.solidify = !mod.solidify;
+        else if (/displace/i.test(tName)) mod.displaceAmp = mod.displaceAmp === 0 ? 0.65 : 0;
+        else if (/array/i.test(tName)) mod.arrayCount = mod.arrayCount >= 3 ? 1 : mod.arrayCount + 1;
+        else if (/skin/i.test(tName) && m) {
+          m.scale = [(m.scale?.[0] || 1) * 1.15, (m.scale?.[1] || 1) * 1.15, (m.scale?.[2] || 1) * 1.15];
+          syncItemEditor();
+        } else if (/geometry nodes/i.test(tName)) {
+          appState.geoState.scatterOn = !appState.geoState.scatterOn;
+        } else if (/lattice/i.test(tName)) {
+          mod.latticeBend = mod.latticeBend === 0 ? 0.65 : 0;
+        } else if (/smooth|data transfer/i.test(tName)) {
+          mod.smoothPass += 1;
+          if (m) m.localTris = m.localTris.map(([a, b, c]) => [a, b, c].map((p) => vMul(p, 0.94)));
+        }
+        persistState();
+        drawScene();
+        renderSkillDetailBox();
+        showToast(`Modifier: ${tName}`);
+        logEvent("Modifier", tName);
+        return;
+      }
+
+      if (cat === "topology") {
+        recordUndo();
+        if (m) {
+          if (/voxel remesh/i.test(tName)) m.localTris = subdivideList(buildPrimitiveTris("icosphere"));
+          else if (/quad remesh|retopology/i.test(tName)) m.localTris = buildPrimitiveTris("uvsphere");
+          else if (/loop tools|bridge|extrude/i.test(tName) && m.localTris.length < 2200) m.localTris = subdivideList(m.localTris);
+          else if (/merge|dissolve/i.test(tName) && m.localTris.length > 48) m.localTris = m.localTris.filter((_, i) => i % 2 === 0);
+          else if (/shrink\/fatten/i.test(tName)) {
+            m.localTris = m.localTris.map(([a, b, c]) => [a, b, c].map((p) => vAdd(p, vMul(vNorm(p), 0.08))));
+          } else if (/crease|normal/i.test(tName)) {
+            setShadingMode(appState.shading === "wire" ? "solid" : "wire");
+          } else {
+            m.localTris = m.localTris.map(([a, b, c]) => [a, b, c].map((p) => vMul(p, 0.95)));
+          }
+        }
+        persistState();
+        drawScene();
+        renderSkillDetailBox();
+        showToast(`Topologi: ${tName}`);
+        logEvent("Topologi", tName);
+        return;
+      }
+
+      if (cat === "uv") {
+        recordUndo();
+        const sh = appState.shaderState;
+        if (/texture paint/i.test(tName)) { setTool("sculpt"); sh.pattern = "noise"; }
+        else if (/unwrap|smart uv|uv pack|uv sculpt/i.test(tName)) { sh.pattern = "checker"; setShadingMode("material"); }
+        else if (/noise/i.test(tName)) sh.pattern = "noise";
+        else if (/voronoi/i.test(tName)) sh.pattern = "voronoi";
+        else if (/gradient|color ramp/i.test(tName)) sh.pattern = "gradient";
+        else if (/ambient occlusion/i.test(tName)) sh.pattern = "ao";
+        else if (/normal|bump/i.test(tName)) {
+          sh.glossyBoost = sh.glossyBoost > 0 ? 0 : 0.8;
+          appState.modifiers.displaceAmp = appState.modifiers.displaceAmp > 0 ? 0 : 0.25;
+        } else { sh.pattern = "checker"; }
+        persistState();
+        drawScene();
+        renderSkillDetailBox();
+        showToast(`UV / Tekstur: ${tName}`);
+        logEvent("UV/Tekstur", tName);
+        return;
+      }
+
+      if (cat === "shader") {
+        recordUndo();
+        const sh = appState.shaderState;
+        const qp = document.getElementById("quick-color-picker");
+        if (m && qp) m.color = qp.value;
+        if (/emission/i.test(tName)) sh.emission = sh.emission > 0 ? 0 : 0.9;
+        else if (/transparent|alpha/i.test(tName)) {
+          sh.alpha = sh.alpha < 0.9 ? 1.0 : 0.55;
+          setShadingMode(sh.alpha < 0.9 ? "xray" : "material");
+        } else if (/metallic/i.test(tName)) sh.metallic = sh.metallic > 0.5 ? 0.15 : 0.9;
+        else if (/roughness/i.test(tName)) sh.roughness = sh.roughness > 0.5 ? 0.2 : 0.78;
+        else if (/glossy/i.test(tName)) sh.glossyBoost = sh.glossyBoost > 0 ? 0 : 1.0;
+        else if (/subsurface/i.test(tName)) { sh.sssBoost = 0.8; if (m) m.color = "#f59e0b"; }
+        else if (/fresnel|layer weight/i.test(tName)) sh.fresnelRim = sh.fresnelRim > 0 ? 0 : 1.0;
+        else if (/color ramp/i.test(tName)) sh.pattern = "gradient";
+        else if (/bump/i.test(tName)) sh.pattern = "noise";
+        else setShadingMode("material");
+        persistState();
+        renderSceneCollection();
+        drawScene();
+        renderSkillDetailBox();
+        showToast(`Shader: ${tName}`);
+        logEvent("Shader", tName);
+        return;
+      }
+
+      if (cat === "geonodes") {
+        recordUndo();
+        const gs = appState.geoState;
+        if (/distribute|instance|join|transform|capture/i.test(tName)) gs.scatterOn = true;
+        else if (/realize/i.test(tName)) { gs.realized = true; gs.scatterCount = Math.min(24, gs.scatterCount + 4); gs.scatterOn = true; }
+        else if (/curve|mesh to curve/i.test(tName)) { gs.curveMode = !gs.curveMode; setShadingMode(gs.curveMode ? "wire" : "solid"); }
+        else if (/extrude/i.test(tName)) gs.extrudeAmt = gs.extrudeAmt > 0 ? 0 : 0.8;
+        else if (/subdivide/i.test(tName) && m && m.localTris.length < 2200) m.localTris = subdivideList(m.localTris);
+        else if (/delete/i.test(tName) && m && m.localTris.length > 48) m.localTris = m.localTris.filter((_, i) => i % 2 === 0);
+        else gs.scatterOn = !gs.scatterOn;
+        persistState();
+        drawScene();
+        renderSkillDetailBox();
+        showToast(`Geo Nodes: ${tName}`);
+        logEvent("Geo Nodes", tName);
+        return;
+      }
+
+      if (cat === "rigging") {
+        recordUndo();
+        const rs = appState.rigState;
+        if (/armature|automatic weights|weight paint|child of/i.test(tName)) rs.bonesOn = !rs.bonesOn;
+        else if (/ik|spline ik|copy location|copy rotation/i.test(tName)) {
+          rs.bonesOn = true; rs.ikOn = !rs.ikOn; rs.playingAnim = true; stepAnimLoop();
+        } else if (/shape keys/i.test(tName)) {
+          rs.shapeKeyWave = rs.shapeKeyWave > 0 ? 0 : 1; rs.playingAnim = true; stepAnimLoop();
+        } else if (/motion paths/i.test(tName)) rs.motionPathOn = !rs.motionPathOn;
+        else {
+          if (/graph|action|nla|drivers/i.test(tName)) rs.animStyle = "bounce";
+          rs.playingAnim = !rs.playingAnim; stepAnimLoop();
+        }
+        persistState();
+        drawScene();
+        renderSkillDetailBox();
+        showToast(`Rigging/Anim: ${tName}`);
+        logEvent("Rigging", tName);
+        return;
+      }
+
+      if (cat === "render") {
+        recordUndo();
+        const rd = appState.renderState;
+        if (/cycles/i.test(tName)) rd.engine = "cycles";
+        else if (/eevee/i.test(tName)) rd.engine = "eevee";
+        else if (/ambient occlusion/i.test(tName)) rd.aoOn = !rd.aoOn;
+        else if (/bloom|glare|compositor/i.test(tName)) rd.bloomOn = !rd.bloomOn;
+        else if (/hdri/i.test(tName)) rd.hdriOn = !rd.hdriOn;
+        else if (/three point/i.test(tName)) { rd.threePointOn = !rd.threePointOn; rd.exposure = rd.threePointOn ? 1.15 : 1.0; }
+        else if (/volumetrics/i.test(tName)) rd.volumetricsOn = !rd.volumetricsOn;
+        else if (/depth of field/i.test(tName)) rd.dofOn = !rd.dofOn;
+        else if (/shadow/i.test(tName)) rd.shadowSoftness = rd.shadowSoftness > 1 ? 0.7 : 1.4;
+        else if (/color management/i.test(tName)) rd.exposure = rd.exposure >= 1.25 ? 1.0 : 1.25;
+        persistState();
+        drawScene();
+        renderSkillDetailBox();
+        showToast(`Render: ${tName}`);
+        logEvent("Render", tName);
+        return;
+      }
+
+      if (cat === "roblox") {
+        if (/fbx export/i.test(tName)) { exportSelectedByMode("fbx"); return; }
+        if (/glb export/i.test(tName)) { exportSelectedByMode("glb"); return; }
+        if (/sculpting/i.test(tName)) { setTool("sculpt"); showToast("Roblox Sculpting Aktif"); return; }
+
+        recordUndo();
+        if (/decimate|merge|cleanup|triangulate/i.test(tName)) {
+          appState.modifiers.decimate = true; appState.robloxCleaned = true;
+          if (m && m.localTris.length > 96) m.localTris = m.localTris.filter((_, i) => i % 2 === 0);
+        } else if (/retopology/i.test(tName) && m) {
+          m.localTris = buildPrimitiveTris(m.kind === "cube" ? "cube" : "icosphere");
+          appState.robloxCleaned = true;
+        } else if (/texture atlas|uv packing/i.test(tName)) {
+          appState.shaderState.pattern = "checker"; appState.robloxAtlasOn = true; setShadingMode("material");
+        } else if (/apply modifiers/i.test(tName) && m) {
+          const p = v3(...(m.position || [0, 0, 0]));
+          m.localTris = getWorldTris(m).map(([a, b, c]) => [vSub(a, p), vSub(b, p), vSub(c, p)]);
+          m.scale = [1, 1, 1]; m.rotation = [0, 0, 0];
+          appState.modifiers.mirror = false; appState.modifiers.solidify = false; appState.modifiers.arrayCount = 1;
+          syncItemEditor();
+        }
+        persistState();
+        drawScene();
+        renderSkillDetailBox();
+        showToast(`Roblox: ${tName}`);
+        logEvent("Roblox", tName);
+      }
+    }
+
+    function renderSkillDetailBox() {
+      const box = document.getElementById("skill-detail-box");
+      const badges = document.getElementById("active-skill-badges");
+      if (!box || !badges) return;
+      const cat = appState.category;
+
+      const activeFlags = [];
+      if (appState.modifiers.mirror) activeFlags.push("Mirror");
+      if (appState.modifiers.solidify) activeFlags.push("Solidify");
+      if (appState.modifiers.decimate) activeFlags.push("Decimate");
+      if (appState.modifiers.arrayCount > 1) activeFlags.push(`Array x${appState.modifiers.arrayCount}`);
+      if (appState.geoState.scatterOn) activeFlags.push(`Geo(${appState.geoState.scatterCount})`);
+      if (appState.rigState.bonesOn) activeFlags.push("Rig");
+      badges.textContent = activeFlags.length ? activeFlags.slice(0, 3).join(" · ") : "Siap pakai";
+
+      if (cat === "sculpt") {
+        box.innerHTML = `
+          <div class="font-bold text-amber-400">Brush Pahat: ${appState.skillTool}</div>
+          <label class="flex flex-col gap-1">
+            Radius: <strong>${appState.brushRadius}px</strong>
+            <input type="range" min="14" max="100" value="${appState.brushRadius}" class="accent-amber-400" oninput="appState.brushRadius=Number(this.value);persistState();renderSkillDetailBox();drawScene()" />
+          </label>
+          <label class="flex flex-col gap-1">
+            Kekuatan: <strong>${Math.round(appState.brushStrength * 100)}%</strong>
+            <input type="range" min="15" max="100" value="${Math.round(appState.brushStrength * 100)}" class="accent-amber-400" oninput="appState.brushStrength=Number(this.value)/100;persistState();renderSkillDetailBox()" />
+          </label>
+        `;
+      } else if (cat === "modifiers" || cat === "topology") {
+        box.innerHTML = `
+          <div class="font-bold text-amber-400">${SKILL_SUITES[cat]?.title} · ${appState.skillTool}</div>
+          <label class="flex flex-col gap-1">
+            Array / Duplikasi Sumbu X: <strong>${appState.modifiers.arrayCount}x</strong>
+            <input type="range" min="1" max="5" value="${appState.modifiers.arrayCount}" class="accent-amber-400" oninput="appState.modifiers.arrayCount=Number(this.value);persistState();renderSkillDetailBox();drawScene()" />
+          </label>
+          <label class="flex flex-col gap-1">
+            Displace / Deformasi: <strong>${appState.modifiers.displaceAmp.toFixed(2)}</strong>
+            <input type="range" min="-100" max="100" value="${Math.round(appState.modifiers.displaceAmp * 100)}" class="accent-amber-400" oninput="appState.modifiers.displaceAmp=Number(this.value)/100;persistState();renderSkillDetailBox();drawScene()" />
+          </label>
+        `;
+      } else if (cat === "uv" || cat === "shader") {
+        const col = appState.meshes[appState.selectedIdx]?.color || "#b8b8b8";
+        box.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-amber-400">${appState.skillTool}</span>
+            <input id="quick-color-picker" type="color" value="${col}" class="w-7 h-5 rounded border border-[#444] bg-transparent cursor-pointer" onchange="if(appState.meshes[appState.selectedIdx]){recordUndo();appState.meshes[appState.selectedIdx].color=this.value;persistState();renderSceneCollection();drawScene()}" />
+          </div>
+          <label class="flex flex-col gap-1">
+            Pola / Skala UV: <strong>${appState.shaderState.pattern} (${appState.shaderState.patternScale}x)</strong>
+            <input type="range" min="1" max="10" value="${appState.shaderState.patternScale}" class="accent-amber-400" oninput="appState.shaderState.patternScale=Number(this.value);persistState();renderSkillDetailBox();drawScene()" />
+          </label>
+          <label class="flex flex-col gap-1">
+            Transparansi (Alpha): <strong>${Math.round(appState.shaderState.alpha * 100)}%</strong>
+            <input type="range" min="25" max="100" value="${Math.round(appState.shaderState.alpha * 100)}" class="accent-amber-400" oninput="appState.shaderState.alpha=Number(this.value)/100;persistState();renderSkillDetailBox();drawScene()" />
+          </label>
+        `;
+      } else if (cat === "geonodes") {
+        box.innerHTML = `
+          <div class="font-bold text-amber-400">${appState.skillTool}</div>
+          <label class="flex flex-col gap-1">
+            Jumlah Instance: <strong>${appState.geoState.scatterCount}</strong>
+            <input type="range" min="4" max="24" value="${appState.geoState.scatterCount}" class="accent-amber-400" oninput="appState.geoState.scatterCount=Number(this.value);appState.geoState.scatterOn=true;persistState();renderSkillDetailBox();drawScene()" />
+          </label>
+          <label class="flex flex-col gap-1">
+            Radius Sebaran: <strong>${appState.geoState.scatterRadius.toFixed(2)}m</strong>
+            <input type="range" min="60" max="260" value="${Math.round(appState.geoState.scatterRadius * 100)}" class="accent-amber-400" oninput="appState.geoState.scatterRadius=Number(this.value)/100;persistState();renderSkillDetailBox();drawScene()" />
+          </label>
+        `;
+      } else if (cat === "rigging") {
+        box.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-amber-400">${appState.skillTool}</span>
+            <button class="studio-btn ${appState.rigState.playingAnim ? "danger" : "ok"}" onclick="appState.rigState.playingAnim=!appState.rigState.playingAnim;stepAnimLoop();renderSkillDetailBox()">${appState.rigState.playingAnim ? "Hentikan" : "Putar Animasi"}</button>
+          </div>
+          <label class="flex flex-col gap-1">
+            Shape Key Wave: <strong>${Math.round(appState.rigState.shapeKeyWave * 100)}%</strong>
+            <input type="range" min="0" max="100" value="${Math.round(appState.rigState.shapeKeyWave * 100)}" class="accent-amber-400" oninput="appState.rigState.shapeKeyWave=Number(this.value)/100;persistState();renderSkillDetailBox();drawScene()" />
+          </label>
+        `;
+      } else if (cat === "render") {
+        box.innerHTML = `
+          <div class="font-bold text-amber-400">Engine: ${appState.renderState.engine.toUpperCase()} · ${appState.skillTool}</div>
+          <label class="flex flex-col gap-1">
+            Eksposur Cahaya: <strong>${appState.renderState.exposure.toFixed(2)}</strong>
+            <input type="range" min="60" max="160" value="${Math.round(appState.renderState.exposure * 100)}" class="accent-amber-400" oninput="appState.renderState.exposure=Number(this.value)/100;persistState();renderSkillDetailBox();drawScene()" />
+          </label>
+        `;
+      } else {
+        box.innerHTML = `
+          <div class="font-bold text-amber-400">Optimasi Roblox · ${appState.skillTool}</div>
+          <label class="flex flex-col gap-1">
+            Target Batas Tri Roblox: <strong>${appState.robloxCap.toLocaleString()}</strong>
+            <input type="range" min="2000" max="20000" step="1000" value="${appState.robloxCap}" class="accent-amber-400" oninput="appState.robloxCap=Number(this.value);persistState();renderSkillDetailBox();updateHudText()" />
+          </label>
+        `;
+      }
+    }
+
+    let animInterval = null;
+    function stepAnimLoop() {
+      clearInterval(animInterval);
+      if (!appState.rigState.playingAnim) return;
+      animInterval = setInterval(() => {
+        appState.animPhase += 0.06;
+        drawScene();
+      }, 35);
+    }
+
+    // =========================================================================
+    // 6. CLAUDE MCP BRIDGE (TOKEN PERANGKAT + 4-STEP LIVE + /ping + /poll)
+    // =========================================================================
+    function getMcpUrl() {
+      return `${MCP_BASE_URL}/mcp/${appState.mcpToken}`;
+    }
+
+    function getClaudeConfigJson() {
+      return JSON.stringify({
+        mcpServers: {
+          blendermobile: {
+            url: getMcpUrl(),
+            transport: "http"
+          }
+        }
+      }, null, 2);
+    }
+
+    function getClaudeToolsJson() {
+      return JSON.stringify({
+        server: "BlenderMobile 4.9 MCP",
+        deviceToken: appState.mcpToken,
+        suites: Object.keys(SKILL_SUITES).map((k) => ({
+          suite: k,
+          title: SKILL_SUITES[k].title,
+          tools: SKILL_SUITES[k].tools
+        })),
+        actions: [
+          "add_mesh", "transform_mesh", "single_side_scale",
+          "run_skill", "export_scene"
+        ]
+      }, null, 2);
+    }
+
+    function renderStepperUI() {
+      const s1 = document.getElementById("step-1");
+      const s2 = document.getElementById("step-2");
+      const s3 = document.getElementById("step-3");
+      const s4 = document.getElementById("step-4");
+      const detail = document.getElementById("mcp-stage-detail");
+      if (!s1 || !s2 || !s3 || !s4 || !detail) return;
+
+      [s1, s2, s3, s4].forEach((el) => {
+        el.className = "text-neutral-500";
+      });
+
+      if (appState.claudeConnected) {
+        s1.className = "text-emerald-400 font-semibold";
+        s2.className = "text-emerald-400 font-semibold";
+        s3.className = "text-emerald-400 font-semibold";
+        s4.className = "text-emerald-400 font-extrabold";
+        detail.className = "text-[10px] text-emerald-300 pt-1 border-t border-[#2c2c2c] font-mono";
+        detail.textContent = appState.claudeStage || `Terhubung dengan ${appState.claudeClientName || "Claude"}`;
+        return;
+      }
+
+      if (!appState.mcpPolling && appState.connectStep === 0) {
+        detail.className = "text-[10px] text-neutral-400 pt-1 border-t border-[#2c2c2c] font-mono";
+        detail.textContent = "Klik Start Live untuk menyiarkan status aktif ke Claude.";
+        return;
+      }
+
+      if (appState.connectStep >= 1) {
+        s1.className = appState.connectStep === 1 ? "text-amber-300 font-bold step-anim" : "text-emerald-400 font-semibold";
+      }
+      if (appState.connectStep >= 2) {
+        s2.className = appState.connectStep === 2 ? "text-amber-300 font-bold step-anim" : "text-emerald-400 font-semibold";
+      }
+      if (appState.connectStep >= 3) {
+        s3.className = "text-amber-300 font-bold step-anim";
+        detail.className = "text-[10px] text-amber-300 pt-1 border-t border-[#2c2c2c] font-mono";
+        detail.textContent = appState.claudeStage || "Menunggu Claude mengirim handshake ke /mcp/<token>...";
+      }
+    }
+
+    function updateMcpUI() {
+      const dot = document.getElementById("top-mcp-dot");
+      const topBtn = document.getElementById("top-mcp-btn");
+      const stateTxt = document.getElementById("mcp-state-text");
+      const pollBtn = document.getElementById("mcp-sync-toggle");
+
+      document.getElementById("mcp-url-display").textContent = getMcpUrl();
+      document.getElementById("claude-config-pre").textContent = getClaudeConfigJson();
+      document.getElementById("claude-tools-pre").textContent = getClaudeToolsJson();
+
+      if (appState.claudeConnected && appState.mcpPolling) {
+        dot.className = "status-dot online";
+        topBtn.textContent = "Claude Connected";
+        topBtn.className = "studio-btn accent";
+        stateTxt.textContent = "CLAUDE CONNECTED";
+        stateTxt.className = "text-[11px] font-bold text-emerald-400";
+        pollBtn.textContent = "Stop Live";
+        pollBtn.className = "studio-btn danger";
+      } else if (appState.mcpPolling) {
+        dot.className = "status-dot waiting";
+        topBtn.textContent = "Menunggu Claude";
+        topBtn.className = "studio-btn ok";
+        stateTxt.textContent = "LIVE • CONNECTING";
+        stateTxt.className = "text-[11px] font-bold text-amber-300";
+        pollBtn.textContent = "Stop Live";
+        pollBtn.className = "studio-btn danger";
+      } else {
+        dot.className = "status-dot";
+        topBtn.textContent = "Claude MCP";
+        topBtn.className = "studio-btn ok";
+        stateTxt.textContent = "OFFLINE";
+        stateTxt.className = "text-[11px] font-bold text-neutral-400";
+        pollBtn.textContent = "Start Live";
+        pollBtn.className = "studio-btn ok";
+      }
+
+      renderStepperUI();
+    }
+
+    function applyRemotePayload(payload) {
+      if (!payload || typeof payload !== "object") return;
+
+      if (Array.isArray(payload.parts)) {
+        recordUndo();
+        payload.parts.forEach((pt, i) => {
+          const kind = pt.type || "cube";
+          const newMesh = {
+            id: "claude_" + Date.now().toString(36) + "_" + i,
+            name: pt.name || `Claude ${kind} #${appState.meshes.length + 1}`,
+            kind,
+            position: pt.position || [0, 0.75, 0],
+            scale: pt.scale || [1, 1, 1],
+            rotation: pt.rotation || [0, 0, 0],
+            color: pt.color || "#ff9900",
+            localTris: buildPrimitiveTris(kind)
+          };
+          appState.meshes.push(newMesh);
+          appState.selectedIds.push(newMesh.id);
+        });
+        appState.selectedIdx = appState.meshes.length - 1;
+      }
+
+      if (payload.action === "transform_mesh") {
+        const sel = appState.meshes[appState.selectedIdx];
+        if (sel) {
+          recordUndo();
+          if (Array.isArray(payload.position)) sel.position = payload.position;
+          if (Array.isArray(payload.scale)) sel.scale = payload.scale;
+          if (Array.isArray(payload.rotationDeg)) {
+            sel.rotation = payload.rotationDeg.map((d) => (d * Math.PI) / 180);
+          }
+          if (typeof payload.slopeDeg === "number") {
+            sel.rotation = [(payload.slopeDeg * Math.PI) / 180, sel.rotation?.[1] || 0, sel.rotation?.[2] || 0];
+          }
+          if (payload.color) sel.color = payload.color;
+        }
+      }
+
+      if (payload.action === "single_side_scale") {
+        const sel = appState.meshes[appState.selectedIdx];
+        if (sel && payload.axis && typeof payload.delta === "number") {
+          recordUndo();
+          applySingleSideScaleDelta(sel, null, payload.axis, payload.sign === -1 ? -1 : 1, payload.delta);
+        }
+      }
+
+      if (payload.action === "export_scene" && payload.format) {
+        if (payload.format === "json") exportSceneJsonFile();
+        else exportSelectedByMode(payload.format);
+      }
+
+      if (payload.category && SKILL_SUITES[payload.category]) {
+        appState.category = payload.category;
+        if (payload.skillTool) appState.skillTool = payload.skillTool;
+        executeCurrentSkill();
+      }
+    }
+
+    let pollTimer = null;
+
+    async function broadcastLiveHeartbeat(active = true) {
+      try {
+        const res = await fetch(`${MCP_BASE_URL}/live/${encodeURIComponent(appState.mcpToken)}?active=${active ? "1" : "0"}`, {
+          method: "POST"
+        });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function pollMcpOnce() {
+      try {
+        const res = await fetch(`${MCP_BASE_URL}/poll/${encodeURIComponent(appState.mcpToken)}?lastId=${encodeURIComponent(appState.lastMcpId)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+
+        const wasConnected = appState.claudeConnected;
+        appState.claudeConnected = Boolean(data && data.claudeConnected);
+        appState.claudeStage = data?.claudeStage || null;
+        appState.claudeClientName = data?.clientName || null;
+
+        if (appState.claudeConnected) {
+          appState.connectStep = 4;
+          if (!wasConnected) {
+            logEvent("Claude MCP", `Terhubung dengan ${appState.claudeClientName || "Claude"}`);
+          }
+        } else if (appState.mcpPolling && appState.connectStep < 3) {
+          appState.connectStep = 3;
+        }
+
+        if (data && data.hasNew && data.id) {
+          appState.lastMcpId = String(data.id);
+          applyRemotePayload(data.payload || {});
+          persistState();
+          refreshAllUI();
+          logEvent("Claude MCP", "Perintah tersinkronisasi dari Claude");
+        } else {
+          updateMcpUI();
+        }
+      } catch (_) {}
+    }
+
+    async function toggleMcpPolling() {
+      clearInterval(pollTimer);
+      if (appState.mcpPolling) {
+        appState.mcpPolling = false;
+        appState.connectStep = 0;
+        appState.claudeConnected = false;
+        await broadcastLiveHeartbeat(false);
+        updateMcpUI();
+        showToast("Live dihentikan");
+        logEvent("MCP", "Live dihentikan");
+        return;
+      }
+
+      appState.mcpPolling = true;
+      appState.connectStep = 1;
+      updateMcpUI();
+
+      try {
+        const pingRes = await fetch(`${MCP_BASE_URL}/ping/${encodeURIComponent(appState.mcpToken)}`);
+        if (!pingRes.ok) throw new Error("Worker tidak merespons");
+        const pingData = await pingRes.json();
+
+        appState.connectStep = 2;
+        updateMcpUI();
+
+        const liveData = await broadcastLiveHeartbeat(true);
+        appState.connectStep = (liveData?.claudeConnected || pingData?.claudeConnected) ? 4 : 3;
+        appState.claudeConnected = Boolean(liveData?.claudeConnected || pingData?.claudeConnected);
+        appState.claudeStage = liveData?.claudeStage || pingData?.claudeStage || null;
+        appState.claudeClientName = liveData?.clientName || pingData?.clientName || null;
+
+        updateMcpUI();
+        pollTimer = setInterval(pollMcpOnce, 2000);
+        pollMcpOnce();
+        showToast("Live aktif — menunggu / siap untuk Claude");
+        logEvent("MCP", "Broadcast Live aktif ke Cloudflare Worker");
+      } catch (_) {
+        appState.mcpPolling = false;
+        appState.connectStep = 0;
+        updateMcpUI();
+        showToast("Gagal menghubungi Worker MCP");
+        logEvent("MCP", "Gagal menghubungi server Worker");
+      }
+    }
+
+    async function testMcpConnection() {
+      appState.connectStep = 1;
+      updateMcpUI();
+      try {
+        const res = await fetch(`${MCP_BASE_URL}/ping/${encodeURIComponent(appState.mcpToken)}`);
+        const json = await res.json();
+        if (res.ok && json.workerReachable) {
+          appState.claudeConnected = Boolean(json.claudeConnected);
+          appState.claudeStage = json.claudeStage || null;
+          appState.claudeClientName = json.clientName || null;
+          appState.connectStep = appState.claudeConnected ? 4 : (appState.mcpPolling ? 3 : 2);
+          updateMcpUI();
+          showToast(appState.claudeConnected ? "Worker & Claude Terhubung!" : "Worker OK — Claude belum connect");
+          logEvent("Ping MCP", `workerReachable=true, claudeConnected=${appState.claudeConnected}`);
+        } else {
+          appState.connectStep = 0;
+          updateMcpUI();
+          showToast("Respons Worker tidak sesuai");
+        }
+      } catch (_) {
+        appState.connectStep = 0;
+        updateMcpUI();
+        showToast("Gagal menghubungi server MCP");
+        logEvent("Ping MCP", "Koneksi gagal");
+      }
+    }
+
+    async function copyText(str, label) {
+      try {
+        await navigator.clipboard.writeText(str);
+        showToast(label || "Disalin");
+        return;
+      } catch (_) {}
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = str;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast(label || "Disalin");
+      } catch (_) {
+        showToast("Salin gagal");
+      }
+    }
+
+    async function rotateMcpToken() {
+      clearInterval(pollTimer);
+      appState.mcpPolling = false;
+      appState.connectStep = 0;
+      appState.claudeConnected = false;
+      appState.claudeStage = null;
+      appState.mcpToken = makeToken();
+      appState.lastMcpId = "0";
+      persistState();
+      updateMcpUI();
+      showToast("Token perangkat baru dibuat");
+      logEvent("MCP", "Token perangkat diperbarui");
+    }
+
+    // =========================================================================
+    // 7. SELEKTIF EKSPOR & UNIVERSAL DOWNLOAD HELPER (ANDROID APK BRIDGE + FALLBACK)
+    // =========================================================================
+    async function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        try {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(String(reader.result || ""));
+          reader.onerror = (err) => reject(err);
+          reader.readAsDataURL(blob);
+        } catch (e) {
+          reject(e);
+        }
+      });
+    }
+
+    async function triggerFileDownload(fileName, contentOrBlob, mimeType = "application/octet-stream") {
+      try {
+        const blob = contentOrBlob instanceof Blob
+          ? contentOrBlob
+          : new Blob([contentOrBlob], { type: mimeType });
+
+        // 1. Jika berjalan di APK WebView dengan AndroidBridge, tulis langsung ke folder Downloads/BlenderMobile
+        if (window.AndroidBridge && typeof window.AndroidBridge.saveExportFile === "function") {
+          const base64Data = await blobToBase64(blob);
+          window.AndroidBridge.saveExportFile(fileName, base64Data, mimeType);
+          return true;
+        }
+
+        // 2. Fallback download standar untuk browser
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => {
+          try { URL.revokeObjectURL(url); } catch (_) {}
+        }, 4500);
+        return true;
+      } catch (err) {
+        logEvent("Ekspor Error", `${fileName}: ${err?.message || "Gagal mengunduh"}`);
+        showToast("Gagal mengunduh file");
+        return false;
+      }
+    }
+
+    function onExportScopeChanged(scope) {
+      if (["active", "multi", "all"].includes(scope)) {
+        appState.exportScope = scope;
+        persistState();
+        updateExportScopeSummary();
+      }
+    }
+
+    function getTargetMeshesForExport() {
+      const visibleMeshes = appState.meshes.filter((m) => m && !m.hidden);
+      if (!visibleMeshes.length) return [];
+
+      if (appState.exportScope === "all") {
+        return visibleMeshes;
+      }
+      if (appState.exportScope === "multi") {
+        const idSet = new Set(appState.selectedIds || []);
+        const active = appState.meshes[appState.selectedIdx];
+        if (active && !active.hidden) idSet.add(active.id);
+        const picked = visibleMeshes.filter((m) => idSet.has(m.id));
+        return picked.length ? picked : (active && !active.hidden ? [active] : [visibleMeshes[0]]);
+      }
+      // Default: "active" (Objek Aktif saja)
+      const active = appState.meshes[appState.selectedIdx];
+      if (active && !active.hidden) return [active];
+      return [visibleMeshes[0]];
+    }
+
+    function updateExportScopeSummary() {
+      const el = document.getElementById("export-scope-summary");
+      const selEl = document.getElementById("export-scope-select");
+      const hdrEl = document.getElementById("header-export-scope");
+      if (selEl && selEl.value !== appState.exportScope) {
+        selEl.value = appState.exportScope;
+      }
+      if (hdrEl && hdrEl.value !== appState.exportScope) {
+        hdrEl.value = appState.exportScope;
+      }
+      if (!el) return;
+
+      const targets = getTargetMeshesForExport();
+      if (!targets.length) {
+        el.textContent = "Target: Tidak ada objek aktif";
+        return;
+      }
+      if (appState.exportScope === "all") {
+        el.textContent = `Target: Seluruh Scene (${targets.length} objek)`;
+      } else if (appState.exportScope === "multi") {
+        el.textContent = `Target: Multi-Part (${targets.map((m) => m.name).join(", ")})`;
+      } else {
+        el.textContent = `Target: Objek Aktif (${targets[0].name})`;
+      }
+    }
+
+    function gatherTrisFromMeshes(targetMeshes) {
+      const out = [];
+      targetMeshes.forEach((m, mIdx) => {
+        if (!m || m.hidden) return;
+        const hex = (m.color || "#b8b8b8").replace("#", "");
+        const rgb = [
+          parseInt(hex.slice(0, 2), 16) || 184,
+          parseInt(hex.slice(2, 4), 16) || 184,
+          parseInt(hex.slice(4, 6), 16) || 184
+        ];
+        const worldTris = getWorldTris(m);
+        worldTris.forEach(([v0, v1, v2], tIdx) => {
+          const n = vNorm(vCross(vSub(v1, v0), vSub(v2, v0)));
+          const uv0 = [((v0.x * 0.5) + 0.5), ((v0.z * 0.5) + 0.5)];
+          const uv1 = [((v1.x * 0.5) + 0.5), ((v1.z * 0.5) + 0.5)];
+          const uv2 = [((v2.x * 0.5) + 0.5), ((v2.z * 0.5) + 0.5)];
+          out.push({
+            meshName: m.name || `Mesh_${mIdx + 1}`,
+            v0, v1, v2,
+            n,
+            uvs: [uv0, uv1, uv2],
+            rgb,
+            triIndex: tIdx
+          });
+        });
+      });
+      return out;
+    }
+
+    function makeGlbBlob(tris, baseColorRgb = [184, 184, 184]) {
+      const vCount = tris.length * 3;
+      const pos = new Float32Array(vCount * 3);
+      const norm = new Float32Array(vCount * 3);
+      const uv = new Float32Array(vCount * 2);
+      const col = new Float32Array(vCount * 3);
+      let maxA = 1;
+
+      tris.forEach((t, i) => {
+        const verts = [t.v0, t.v1, t.v2];
+        const nrm = t.n || v3(0, 1, 0);
+        const uvs = t.uvs || [[0, 0], [1, 0], [0, 1]];
+        verts.forEach((v, k) => {
+          const idx3 = (i * 3 + k) * 3;
+          const idx2 = (i * 3 + k) * 2;
+          pos[idx3] = v.x;
+          pos[idx3 + 1] = v.y;
+          pos[idx3 + 2] = v.z;
+
+          norm[idx3] = nrm.x;
+          norm[idx3 + 1] = nrm.y;
+          norm[idx3 + 2] = nrm.z;
+
+          uv[idx2] = uvs[k]?.[0] ?? 0;
+          uv[idx2 + 1] = uvs[k]?.[1] ?? 0;
+
+          col[idx3] = (t.rgb?.[0] ?? 184) / 255;
+          col[idx3 + 1] = (t.rgb?.[1] ?? 184) / 255;
+          col[idx3 + 2] = (t.rgb?.[2] ?? 184) / 255;
+
+          maxA = Math.max(maxA, Math.abs(v.x), Math.abs(v.y), Math.abs(v.z));
+        });
+      });
+
+      const pB = new Uint8Array(pos.buffer);
+      const nB = new Uint8Array(norm.buffer);
+      const uB = new Uint8Array(uv.buffer);
+      const cB = new Uint8Array(col.buffer);
+
+      const nOff = pB.byteLength;
+      const uOff = nOff + nB.byteLength;
+      const cOff = uOff + uB.byteLength;
+      const binLen = Math.ceil((cOff + cB.byteLength) / 4) * 4;
+      const bin = new Uint8Array(binLen);
+      bin.set(pB, 0);
+      bin.set(nB, nOff);
+      bin.set(uB, uOff);
+      bin.set(cB, cOff);
+
+      const pbrMetal = Math.max(0, Math.min(1, Number(appState.shaderState?.metallic ?? 0.15)));
+      const pbrRough = Math.max(0.04, Math.min(1, Number(appState.shaderState?.roughness ?? 0.55)));
+      const baseColorFactor = [
+        (baseColorRgb[0] ?? 184) / 255,
+        (baseColorRgb[1] ?? 184) / 255,
+        (baseColorRgb[2] ?? 184) / 255,
+        Math.max(0.05, Math.min(1, Number(appState.shaderState?.alpha ?? 1)))
+      ];
+
+      const jStr = JSON.stringify({
+        asset: { version: "2.0", generator: "BlenderMobile4.9" },
+        scenes: [{ nodes: [0] }],
+        nodes: [{ mesh: 0, name: "BlenderMobileRoot" }],
+        materials: [{
+          name: "BlenderMobilePBR",
+          pbrMetallicRoughness: {
+            baseColorFactor,
+            metallicFactor: pbrMetal,
+            roughnessFactor: pbrRough
+          },
+          alphaMode: baseColorFactor[3] < 0.99 ? "BLEND" : "OPAQUE",
+          doubleSided: true
+        }],
+        meshes: [{
+          name: "BlenderMobileMesh",
+          primitives: [{
+            attributes: {
+              POSITION: 0,
+              NORMAL: 1,
+              TEXCOORD_0: 2,
+              COLOR_0: 3
+            },
+            material: 0,
+            mode: 4
+          }]
+        }],
+        buffers: [{ byteLength: binLen }],
+        bufferViews: [
+          { buffer: 0, byteOffset: 0, byteLength: pB.byteLength, target: 34962 },
+          { buffer: 0, byteOffset: nOff, byteLength: nB.byteLength, target: 34962 },
+          { buffer: 0, byteOffset: uOff, byteLength: uB.byteLength, target: 34962 },
+          { buffer: 0, byteOffset: cOff, byteLength: cB.byteLength, target: 34962 }
+        ],
+        accessors: [
+          { bufferView: 0, componentType: 5126, count: vCount, type: "VEC3", max: [maxA, maxA, maxA], min: [-maxA, -maxA, -maxA] },
+          { bufferView: 1, componentType: 5126, count: vCount, type: "VEC3" },
+          { bufferView: 2, componentType: 5126, count: vCount, type: "VEC2" },
+          { bufferView: 3, componentType: 5126, count: vCount, type: "VEC3" }
+        ]
+      });
+
+      let jB = new TextEncoder().encode(jStr);
+      const pad = (4 - (jB.byteLength % 4)) % 4;
+      if (pad) {
+        const nj = new Uint8Array(jB.byteLength + pad);
+        nj.set(jB);
+        nj.fill(0x20, jB.byteLength);
+        jB = nj;
+      }
+      const total = 12 + 8 + jB.byteLength + 8 + binLen;
+      const out = new Uint8Array(total);
+      const dv = new DataView(out.buffer);
+      dv.setUint32(0, 0x46546C67, true);
+      dv.setUint32(4, 2, true);
+      dv.setUint32(8, total, true);
+      dv.setUint32(12, jB.byteLength, true);
+      dv.setUint32(16, 0x4E4F534A, true);
+      out.set(jB, 20);
+      const bo = 20 + jB.byteLength;
+      dv.setUint32(bo, binLen, true);
+      dv.setUint32(bo + 4, 0x004E4942, true);
+      out.set(bin, bo + 8);
+      return new Blob([out], { type: "model/gltf-binary" });
+    }
+
+    function makeAsciiFbxBlob(tris, scopeTag, baseColorRgb = [184, 184, 184]) {
+      const verts = [];
+      const polyIdx = [];
+      const normals = [];
+      const uvs = [];
+
+      tris.forEach((t, i) => {
+        const n = t.n || v3(0, 1, 0);
+        const triUvs = t.uvs || [[0, 0], [1, 0], [0, 1]];
+        [t.v0, t.v1, t.v2].forEach((v, k) => {
+          verts.push(v.x.toFixed(4), v.y.toFixed(4), v.z.toFixed(4));
+          normals.push(n.x.toFixed(4), n.y.toFixed(4), n.z.toFixed(4));
+          uvs.push((triUvs[k]?.[0] ?? 0).toFixed(4), (triUvs[k]?.[1] ?? 0).toFixed(4));
+        });
+        const b = i * 3;
+        polyIdx.push(b, b + 1, -(b + 3));
+      });
+
+      const rCol = ((baseColorRgb[0] ?? 184) / 255).toFixed(3);
+      const gCol = ((baseColorRgb[1] ?? 184) / 255).toFixed(3);
+      const bCol = ((baseColorRgb[2] ?? 184) / 255).toFixed(3);
+      const matId = 2001;
+      const geomId = 3001;
+      const modelId = 1001;
+
+      const fbxText = `; FBX 7.4.0 project file
+; Generated by BlenderMobile 4.9
+FBXHeaderExtension:  {
+	FBXHeaderVersion: 1003
+	FBXVersion: 7400
+	Creator: "BlenderMobile 4.9"
+}
+Definitions:  {
+	Version: 100
+	Count: 3
+	ObjectType: "Model" {
+		Count: 1
+	}
+	ObjectType: "Geometry" {
+		Count: 1
+	}
+	ObjectType: "Material" {
+		Count: 1
+	}
+}
+Objects:  {
+	Geometry: ${geomId}, "Geometry::${scopeTag}_Geom", "Mesh" {
+		Vertices: *${verts.length} {
+			a: ${verts.join(",")}
+		}
+		PolygonVertexIndex: *${polyIdx.length} {
+			a: ${polyIdx.join(",")}
+		}
+		GeometryVersion: 124
+		LayerElementNormal: 0 {
+			Version: 101
+			Name: "Normals"
+			MappingInformationType: "ByPolygonVertex"
+			ReferenceInformationType: "Direct"
+			Normals: *${normals.length} {
+				a: ${normals.join(",")}
+			}
+		}
+		LayerElementUV: 0 {
+			Version: 101
+			Name: "UVMap"
+			MappingInformationType: "ByPolygonVertex"
+			ReferenceInformationType: "Direct"
+			UV: *${uvs.length} {
+				a: ${uvs.join(",")}
+			}
+		}
+		LayerElementMaterial: 0 {
+			Version: 101
+			Name: "Materials"
+			MappingInformationType: "AllSame"
+			ReferenceInformationType: "IndexToDirect"
+			Materials: *1 {
+				a: 0
+			}
+		}
+	}
+	Model: ${modelId}, "Model::${scopeTag}", "Mesh" {
+		Version: 232
+		Properties70:  {
+			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+			P: "DefaultAttributeIndex", "int", "Integer", "",0
+		}
+		Shading: T
+		Culling: "CullingOff"
+	}
+	Material: ${matId}, "Material::BlenderMobileMat", "" {
+		Version: 102
+		ShadingModel: "phong"
+		Properties70:  {
+			P: "DiffuseColor", "Color", "", "A",${rCol},${gCol},${bCol}
+			P: "SpecularColor", "Color", "", "A",0.5,0.5,0.5
+			P: "Shininess", "double", "Number", "",24.0
+		}
+	}
+}
+Connections:  {
+	C: "OO",${geomId},${modelId}
+	C: "OO",${matId},${modelId}
+}
+`;
+      return new Blob([fbxText], { type: "application/octet-stream" });
+    }
+
+    async function exportSelectedByMode(ext) {
+      const targets = getTargetMeshesForExport();
+      const tris = gatherTrisFromMeshes(targets);
+      if (!tris.length) {
+        showToast("Tidak ada mesh terpilih untuk diekspor");
+        return;
+      }
+
+      const scopeTag = appState.exportScope === "all"
+        ? "scene"
+        : (appState.exportScope === "multi"
+          ? `multi_${targets.length}parts`
+          : (targets[0]?.name || "objek").toLowerCase().replace(/[^a-z0-9]+/g, "_"));
+
+      const fname = `blendermobile_49_${scopeTag}.${ext}`;
+      const primaryRgb = tris[0]?.rgb || [184, 184, 184];
+      let blob;
+      let mimeType = "application/octet-stream";
+
+      if (ext === "glb") {
+        mimeType = "model/gltf-binary";
+        blob = makeGlbBlob(tris, primaryRgb);
+      } else if (ext === "obj") {
+        mimeType = "text/plain;charset=utf-8";
+        const lines = [
+          `# BlenderMobile 4.9 Wavefront OBJ (${scopeTag})`,
+          `o ${scopeTag}`
+        ];
+        let vIdx = 1;
+        let vtIdx = 1;
+        let vnIdx = 1;
+        for (const t of tris) {
+          const n = t.n || v3(0, 1, 0);
+          const triUvs = t.uvs || [[0, 0], [1, 0], [0, 1]];
+          lines.push(`vn ${n.x.toFixed(4)} ${n.y.toFixed(4)} ${n.z.toFixed(4)}`);
+          [t.v0, t.v1, t.v2].forEach((v, k) => {
+            lines.push(`v ${v.x.toFixed(4)} ${v.y.toFixed(4)} ${v.z.toFixed(4)}`);
+            lines.push(`vt ${(triUvs[k]?.[0] ?? 0).toFixed(4)} ${(triUvs[k]?.[1] ?? 0).toFixed(4)}`);
+          });
+          lines.push(`f ${vIdx}/${vtIdx}/${vnIdx} ${vIdx + 1}/${vtIdx + 1}/${vnIdx} ${vIdx + 2}/${vtIdx + 2}/${vnIdx}`);
+          vIdx += 3;
+          vtIdx += 3;
+          vnIdx += 1;
+        }
+        blob = new Blob([lines.join("\n")], { type: mimeType });
+      } else if (ext === "stl") {
+        mimeType = "text/plain;charset=utf-8";
+        const lines = [`solid ${scopeTag}`];
+        for (const t of tris) {
+          const n = t.n || v3(0, 1, 0);
+          lines.push(`  facet normal ${n.x.toFixed(4)} ${n.y.toFixed(4)} ${n.z.toFixed(4)}`);
+          lines.push("    outer loop");
+          for (const v of [t.v0, t.v1, t.v2]) lines.push(`      vertex ${v.x.toFixed(4)} ${v.y.toFixed(4)} ${v.z.toFixed(4)}`);
+          lines.push("    endloop\n  endfacet");
+        }
+        lines.push(`endsolid ${scopeTag}`);
+        blob = new Blob([lines.join("\n")], { type: mimeType });
+      } else if (ext === "ply") {
+        mimeType = "text/plain;charset=utf-8";
+        const lines = [
+          "ply", "format ascii 1.0", `element vertex ${tris.length * 3}`,
+          "property float x", "property float y", "property float z",
+          "property uchar red", "property uchar green", "property uchar blue",
+          `element face ${tris.length}`, "property list uchar int vertex_indices", "end_header"
+        ];
+        tris.forEach((t, i) => {
+          const [r, g, b] = t.rgb || [184, 184, 184];
+          for (const v of [t.v0, t.v1, t.v2]) lines.push(`${v.x.toFixed(4)} ${v.y.toFixed(4)} ${v.z.toFixed(4)} ${r} ${g} ${b}`);
+          const b0 = i * 3;
+          lines.push(`3 ${b0} ${b0 + 1} ${b0 + 2}`);
+        });
+        blob = new Blob([lines.join("\n")], { type: mimeType });
+      } else {
+        mimeType = "application/octet-stream";
+        blob = makeAsciiFbxBlob(tris, scopeTag, primaryRgb);
+      }
+
+      const ok = await triggerFileDownload(fname, blob, mimeType);
+      if (ok) {
+        showToast(`Terekspor .${ext.toUpperCase()} (${targets.length} part)`);
+        logEvent("Ekspor", `${fname} · ${targets.length} part · ${tris.length} tris`);
+      }
+    }
+
+    async function exportSceneJsonFile() {
+      const targets = getTargetMeshesForExport();
+      const scopeTag = appState.exportScope === "all" ? "scene" : (appState.exportScope === "multi" ? "multipart" : "active");
+      const fname = `blendermobile_49_${scopeTag}.json`;
+      const payload = JSON.stringify({
+        app: "BlenderMobile 4.9",
+        exportScope: appState.exportScope,
+        partCount: targets.length,
+        meshes: targets
+      }, null, 2);
+      const ok = await triggerFileDownload(fname, payload, "application/json");
+      if (ok) {
+        showToast(`Tersimpan .JSON (${targets.length} part)`);
+        logEvent("Ekspor", `${fname} (${targets.length} part)`);
+      }
+    }
+
+    // =========================================================================
+    // 8. RENDERING & BOOTSTRAP
+    // =========================================================================
+    function updateHudText() {
+      let totalTris = 0;
+      for (const m of appState.meshes) {
+        if (!m.hidden) totalTris += getWorldTris(m).length;
+      }
+      if (appState.geoState.scatterOn) totalTris += appState.geoState.scatterCount * 6;
+      const sel = appState.meshes[appState.selectedIdx];
+      const toolLabel = {
+        select: "PILIH", move: "GESER", scale: "SKALA 1-SISI",
+        rotate: "PUTAR", slope: "KEMIRINGAN", sculpt: "PAHAT", pan: "PAN"
+      }[appState.tool] || appState.tool.toUpperCase();
+
+      const leftEl = document.getElementById("hud-left");
+      const rightEl = document.getElementById("hud-right");
+      if (leftEl) leftEl.textContent = `${toolLabel} · ${sel ? sel.name : "Tidak Ada"} · ${totalTris.toLocaleString()} Tris`;
+      if (rightEl) rightEl.textContent = `Batas Tri Roblox: ${totalTris.toLocaleString()} / ${appState.robloxCap.toLocaleString()}`;
+    }
+
+    function renderSceneCollection() {
+      syncSelectedIdsWithActive();
+      const cnt = document.getElementById("count-items");
+      if (cnt) cnt.textContent = String(appState.meshes.length);
+      const multiBtn = document.getElementById("multiselect-toggle-btn");
+      if (multiBtn) {
+        multiBtn.classList.toggle("active", Boolean(appState.multiSelectMode));
+        multiBtn.textContent = appState.multiSelectMode ? `Multi (${appState.selectedIds.length})` : "Multi-Pilih";
+      }
+
+      const wrap = document.getElementById("scene-list");
+      if (!wrap) return;
+      if (!appState.meshes.length) {
+        wrap.innerHTML = '<div class="text-[11px] text-neutral-400">Belum ada objek. Klik + Tambah.</div>';
+        document.getElementById("item-editor")?.classList.add("hidden");
+        return;
+      }
+
+      const selectedSet = new Set(appState.selectedIds || []);
+      wrap.innerHTML = appState.meshes.map((m, i) => {
+        const isPrimary = i === appState.selectedIdx;
+        const isChecked = selectedSet.has(m.id);
+        const cls = isPrimary
+          ? "bg-amber-500/15 border-amber-400 text-white"
+          : (isChecked ? "bg-blue-500/15 border-blue-400 text-blue-100" : "bg-[#1b1b1b] border-[#353535] text-neutral-200");
+        return `
+          <div onclick="pickMesh(${i})" class="flex items-center justify-between px-2 py-1.5 rounded text-xs cursor-pointer border ${cls}">
+            <span class="truncate font-semibold">${appState.multiSelectMode ? (isChecked ? "☑ " : "☐ ") : ""}${m.name}</span>
+            <button onclick="event.stopPropagation();toggleMeshVisibility(${i})" class="studio-btn py-0.5 px-1.5 text-[10px]">${m.hidden ? "Tampil" : "Sembunyi"}</button>
+          </div>
+        `;
+      }).join("");
+      syncItemEditor();
+    }
+
+    function renderLogs() {
+      const cnt = document.getElementById("count-logs");
+      if (cnt) cnt.textContent = String(appState.logs.length);
+      const box = document.getElementById("log-entries");
+      if (!box) return;
+      if (!appState.logs.length) {
+        box.innerHTML = '<div class="text-[11px] text-neutral-400">Belum ada aktivitas tercatat.</div>';
+        return;
+      }
+      box.innerHTML = appState.logs.map((l) => `
+        <div class="bg-[#1b1b1b] border border-[#343434] rounded px-2 py-1 text-[11px]">
+          <span class="text-amber-400 font-bold">[${l.tag}]</span> ${l.message}
+          <span class="text-neutral-500 text-[10px] ml-1">${l.time}</span>
+        </div>
+      `).join("");
+    }
+
+    function resetLogs() {
+      appState.logs = [];
+      persistState();
+      renderLogs();
+    }
+
+    function refreshAllUI() {
+      updateMcpUI();
+      renderSceneCollection();
+      populateToolSelect();
+      renderSkillDetailBox();
+      updateExportScopeSummary();
+      renderLogs();
+      stepAnimLoop();
+      drawScene();
+    }
+
+    (function boot() {
+      restoreState();
+      if (!appState.meshes.length) {
+        appState.meshes.push({
+          id: "obj_start_1",
+          name: "Kubus #1",
+          kind: "cube",
+          position: [0, 0.75, 0],
+          scale: [1, 1, 1],
+          rotation: [0, 0, 0],
+          color: "#b8b8b8",
+          localTris: buildPrimitiveTris("cube")
+        });
+        appState.selectedIdx = 0;
+        appState.selectedIds = ["obj_start_1"];
+      } else {
+        appState.meshes.forEach(ensureMeshTris);
+        syncSelectedIdsWithActive();
+      }
+      initCanvasPointer();
+      refreshAllUI();
+    })();
+  </script>
+</body>
+</html>
