@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - 'index.html'
       - 'Mobile_Blender_Ready_For_GitHub.zip'
       - 'MobileBlender_Icon_Overlay.zip'
       - '.github/workflows/Build-apk.yml'
@@ -19,6 +20,11 @@ jobs:
 
       - name: Extract Android project
         run: unzip -o Mobile_Blender_Ready_For_GitHub.zip -d .
+
+      - name: Use latest root HTML
+        run: |
+          mkdir -p app/src/main/assets
+          cp index.html app/src/main/assets/index.html
 
       - name: Apply MobileBlender icon and name
         run: |
