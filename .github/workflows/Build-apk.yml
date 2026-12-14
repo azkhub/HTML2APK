@@ -44,31 +44,24 @@ jobs:
           text = manifest.read_text()
 
           if "android.permission.WRITE_EXTERNAL_STORAGE" not in text:
-              text = text.replace(
-                  "<manifest ",
-                  '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />\n<!-- ',
-                  1
-              ) if "<manifest " in text and "xmlns:android" not in text else text
-              if "android.permission.WRITE_EXTERNAL_STORAGE" not in text:
-                  text = re.sub(
-                      r'(<manifest\\b[^>]*>)',
-                      r'\\1\\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />',
-                      text,
-                      count=1
-                  )
+              text, count = re.subn(
+                  r'(<manifest\b[^>]*>)',
+                  r'\1\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />',
+                  text,
+                  count=1
+              )
+              if count != 1:
+                  raise SystemExit("Manifest tag tidak ditemukan")
 
           def patch(match):
               attrs = re.sub(
-                  r'\\s+android:(?:label|icon|roundIcon)="[^"]*"',
+                  r'\s+android:(?:label|icon|roundIcon)="[^"]*"',
                   '',
                   match.group(1)
               )
-              return '<application' + attrs + \\
-                  ' android:label="MobileBlender"' + \\
-                  ' android:icon="@mipmap/mobileblender_icon"' + \\
-                  ' android:roundIcon="@mipmap/mobileblender_icon_round">'
+              return '<application' + attrs + ' android:label="MobileBlender" android:icon="@mipmap/mobileblender_icon" android:roundIcon="@mipmap/mobileblender_icon_round">'
 
-          text, count = re.subn(r'<application\\b([^>]*)>', patch, text, count=1)
+          text, count = re.subn(r'<application\b([^>]*)>', patch, text, count=1)
           if count != 1:
               raise SystemExit("Application tag tidak ditemukan")
           manifest.write_text(text)
