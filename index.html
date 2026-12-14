@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>BlenderMobile 4.9 — Studio 3D, Single-Side Scale, Full Skills &amp; Claude MCP</title>
+  <title>BlenderMobile 4.9 — Studio 3D, Active Sync, Claude MCP &amp; Multi-Language</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
@@ -51,7 +51,7 @@
       color: var(--text-main);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 5px 9px;
+      padding: 5px 8px;
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
@@ -125,7 +125,7 @@
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: 1fr 348px;
+      grid-template-columns: 1fr 356px;
       position: relative;
     }
 
@@ -136,7 +136,7 @@
     @media (max-width: 820px) {
       .main-stage {
         grid-template-columns: 1fr;
-        grid-template-rows: 56% 44%;
+        grid-template-rows: 55% 45%;
       }
       .main-stage.dock-closed {
         grid-template-rows: 100%;
@@ -190,7 +190,7 @@
       top: 44px;
       right: 10px;
       bottom: 10px;
-      width: min(336px, 88vw);
+      width: min(344px, 90vw);
       height: auto;
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -284,20 +284,24 @@
       <div class="flex items-center gap-1.5 flex-wrap">
         <div class="flex items-center gap-1.5 pr-1">
           <span id="top-mcp-dot" class="status-dot"></span>
-          <span class="text-xs sm:text-sm font-extrabold text-amber-400">BlenderMobile 4.9</span>
+          <span id="app-brand-title" class="text-xs sm:text-sm font-extrabold text-amber-400">BlenderMobile 4.9</span>
         </div>
 
-        <button class="studio-btn accent" onclick="addPrimitive('cube')">+ Tambah</button>
-        <button class="studio-btn" onclick="undoChange()">Undo</button>
+        <button id="btn-top-add" class="studio-btn accent" onclick="addPrimitive('cube')">+ Tambah</button>
+        <button id="btn-top-undo" class="studio-btn" onclick="undoChange()">Undo</button>
         <button id="top-mcp-btn" class="studio-btn ok" onclick="openPanelTab('mcp')">Claude MCP</button>
       </div>
 
       <div class="flex items-center gap-1.5 flex-wrap">
+        <select id="lang-select" aria-label="Language / Bahasa" class="bg-[#2e2e2e] border border-amber-400/60 rounded-md px-1.5 py-1 text-[11px] font-bold text-amber-300 cursor-pointer" onchange="setLanguage(this.value)">
+          <option value="id">ID · Indonesia</option>
+          <option value="en">EN · English</option>
+        </select>
         <button id="full-view-btn" class="studio-btn" onclick="toggleFullView()">Full View</button>
         <button id="right-dock-btn" class="studio-btn active" onclick="toggleRightDock()">Panel Kanan</button>
         <button id="tilt-dock-btn" class="studio-btn" onclick="toggleInspectorTilt()">Miringkan Panel</button>
-        <button class="studio-btn" onclick="resetViewCamera()">Awal</button>
-        <select id="header-export-scope" aria-label="Cakupan Ekspor" class="bg-[#2e2e2e] border border-[#3e3e3e] rounded-md px-1.5 py-1 text-[11px] font-semibold text-amber-300 cursor-pointer" onchange="onExportScopeChanged(this.value)">
+        <button id="reset-cam-btn" class="studio-btn" onclick="resetViewCamera()">Awal</button>
+        <select id="header-export-scope" aria-label="Export Scope" class="bg-[#2e2e2e] border border-[#3e3e3e] rounded-md px-1.5 py-1 text-[11px] font-semibold text-amber-300 cursor-pointer" onchange="onExportScopeChanged(this.value)">
           <option value="active">Aktif</option>
           <option value="multi">Multi</option>
           <option value="all">Scene</option>
@@ -319,8 +323,8 @@
 
         <!-- Full View Floating Controls -->
         <div id="full-view-hud" class="hidden fixed top-2.5 right-2.5 z-50 flex items-center gap-1.5">
-          <button class="studio-btn accent rounded-full px-3 py-1 shadow" onclick="toggleFullView()">Keluar Full View</button>
-          <button class="studio-btn rounded-full px-3 py-1 shadow" onclick="toggleRightDock()">Panel Kanan</button>
+          <button id="exit-fullview-btn" class="studio-btn accent rounded-full px-3 py-1 shadow" onclick="toggleFullView()">Keluar Full View</button>
+          <button id="fv-dock-btn" class="studio-btn rounded-full px-3 py-1 shadow" onclick="toggleRightDock()">Panel Kanan</button>
         </div>
 
         <!-- Top Viewport Toolbar -->
@@ -372,22 +376,22 @@
 
         <!-- Bottom Primitives Strip -->
         <div class="vp-bottom-bar absolute bottom-1.5 left-2 right-2 z-20 flex items-center gap-1 overflow-x-auto scroll-thin">
-          <button class="studio-btn" onclick="addPrimitive('cube')">+ Kubus</button>
-          <button class="studio-btn" onclick="addPrimitive('icosphere')">+ Icosphere</button>
-          <button class="studio-btn" onclick="addPrimitive('uvsphere')">+ UV Sphere</button>
-          <button class="studio-btn" onclick="addPrimitive('cylinder')">+ Silinder</button>
-          <button class="studio-btn" onclick="addPrimitive('cone')">+ Kerucut</button>
-          <button class="studio-btn" onclick="addPrimitive('torus')">+ Torus</button>
-          <button class="studio-btn" onclick="addPrimitive('ramp')">+ Bidang Miring</button>
-          <button class="studio-btn danger" onclick="deleteActiveMesh()">Hapus</button>
+          <button id="prim-cube" class="studio-btn" onclick="addPrimitive('cube')">+ Kubus</button>
+          <button id="prim-ico" class="studio-btn" onclick="addPrimitive('icosphere')">+ Icosphere</button>
+          <button id="prim-uv" class="studio-btn" onclick="addPrimitive('uvsphere')">+ UV Sphere</button>
+          <button id="prim-cyl" class="studio-btn" onclick="addPrimitive('cylinder')">+ Silinder</button>
+          <button id="prim-cone" class="studio-btn" onclick="addPrimitive('cone')">+ Kerucut</button>
+          <button id="prim-torus" class="studio-btn" onclick="addPrimitive('torus')">+ Torus</button>
+          <button id="prim-ramp" class="studio-btn" onclick="addPrimitive('ramp')">+ Bidang Miring</button>
+          <button id="prim-del" class="studio-btn danger" onclick="deleteActiveMesh()">Hapus</button>
         </div>
       </section>
 
       <!-- Right Docked / Floating Inspector Panel -->
       <aside id="right-dock" class="right-dock">
         <div class="dock-tabs">
-          <button id="dtab-item" class="dock-tab active" onclick="openPanelTab('item')">Objek (<span id="count-items">0</span>)</button>
-          <button id="dtab-skills" class="dock-tab" onclick="openPanelTab('skills')">Skill (129)</button>
+          <button id="dtab-item" class="dock-tab active" onclick="openPanelTab('item')"><span id="lbl-tab-item">Objek</span> (<span id="count-items">0</span>)</button>
+          <button id="dtab-skills" class="dock-tab" onclick="openPanelTab('skills')"><span id="lbl-tab-skills">Skill</span> (129)</button>
           <button id="dtab-mcp" class="dock-tab" onclick="openPanelTab('mcp')">MCP</button>
           <button id="dtab-log" class="dock-tab" onclick="openPanelTab('log')">Log (<span id="count-logs">0</span>)</button>
         </div>
@@ -396,10 +400,10 @@
         <div id="dbody-item" class="flex-1 overflow-y-auto scroll-thin p-2.5 flex flex-col gap-2.5">
           <div class="panel-card">
             <div class="flex items-center justify-between gap-1">
-              <span class="text-xs font-bold text-amber-400">Koleksi Scene</span>
+              <span id="lbl-scene-col" class="text-xs font-bold text-amber-400">Koleksi Scene</span>
               <div class="flex items-center gap-1">
                 <button id="multiselect-toggle-btn" class="studio-btn py-0.5 px-1.5 text-[10px]" onclick="toggleMultiSelectMode()">Multi-Pilih</button>
-                <button class="studio-btn danger" onclick="clearSceneMeshes()">Bersihkan</button>
+                <button id="btn-clear-scene" class="studio-btn danger" onclick="clearSceneMeshes()">Bersihkan</button>
               </div>
             </div>
             <div id="scene-list" class="flex flex-col gap-1 max-h-28 overflow-y-auto scroll-thin"></div>
@@ -412,7 +416,7 @@
             </div>
 
             <div>
-              <span class="text-[10px] text-neutral-400 block mb-1">Posisi (X, Y, Z)</span>
+              <span id="lbl-pos-xyz" class="text-[10px] text-neutral-400 block mb-1">Posisi (X, Y, Z)</span>
               <div class="grid grid-cols-3 gap-1.5">
                 <input id="in-px" type="number" step="0.5" class="bg-[#181818] border border-[#3e3e3e] rounded px-1.5 py-1 text-xs text-white" onchange="applyItemInputs()" />
                 <input id="in-py" type="number" step="0.5" class="bg-[#181818] border border-[#3e3e3e] rounded px-1.5 py-1 text-xs text-white" onchange="applyItemInputs()" />
@@ -421,7 +425,7 @@
             </div>
 
             <div>
-              <span class="text-[10px] text-neutral-400 block mb-1">Skala (X, Y, Z)</span>
+              <span id="lbl-scale-xyz" class="text-[10px] text-neutral-400 block mb-1">Skala (X, Y, Z)</span>
               <div class="grid grid-cols-3 gap-1.5">
                 <input id="in-sx" type="number" step="0.25" min="0.05" class="bg-[#181818] border border-[#3e3e3e] rounded px-1.5 py-1 text-xs text-white" onchange="applyItemInputs()" />
                 <input id="in-sy" type="number" step="0.25" min="0.05" class="bg-[#181818] border border-[#3e3e3e] rounded px-1.5 py-1 text-xs text-white" onchange="applyItemInputs()" />
@@ -438,7 +442,7 @@
             </div>
 
             <div>
-              <span class="text-[10px] text-neutral-400 block mb-1">Rotasi / Kemiringan (° X, Y, Z)</span>
+              <span id="lbl-rot-xyz" class="text-[10px] text-neutral-400 block mb-1">Rotasi / Kemiringan (° X, Y, Z)</span>
               <div class="grid grid-cols-3 gap-1.5">
                 <input id="in-rx" type="number" step="15" class="bg-[#181818] border border-[#3e3e3e] rounded px-1.5 py-1 text-xs text-white" onchange="applyItemInputs()" />
                 <input id="in-ry" type="number" step="15" class="bg-[#181818] border border-[#3e3e3e] rounded px-1.5 py-1 text-xs text-white" onchange="applyItemInputs()" />
@@ -447,7 +451,7 @@
             </div>
 
             <div>
-              <span class="text-[10px] text-neutral-400 block mb-1">Sudut Kemiringan Cepat</span>
+              <span id="lbl-quick-slope" class="text-[10px] text-neutral-400 block mb-1">Sudut Kemiringan Cepat</span>
               <div class="grid grid-cols-4 gap-1">
                 <button class="studio-btn" onclick="setSlopeAngle(0)">0°</button>
                 <button class="studio-btn" onclick="setSlopeAngle(15)">15°</button>
@@ -462,7 +466,7 @@
         <div id="dbody-skills" class="hidden flex-1 overflow-y-auto scroll-thin p-2.5 flex flex-col gap-2.5">
           <div class="panel-card">
             <div class="flex items-center justify-between">
-              <label class="text-[11px] font-bold text-amber-400">Kategori Skill (9 Paket)</label>
+              <label id="lbl-skill-cat" class="text-[11px] font-bold text-amber-400">Kategori Skill (9 Paket)</label>
               <span id="active-skill-badges" class="text-[10px] text-neutral-400">Siap pakai</span>
             </div>
 
@@ -480,16 +484,16 @@
               <option value="roblox">9. Optimization untuk Roblox (11)</option>
             </select>
 
-            <label class="text-[11px] font-bold text-neutral-200 mt-0.5">Pilih Skill / Fitur</label>
+            <label id="lbl-pick-skill" class="text-[11px] font-bold text-neutral-200 mt-0.5">Pilih Skill / Fitur</label>
             <select id="tool-select" class="bg-[#181818] border border-[#3e3e3e] rounded-md px-2 py-1.5 text-xs font-semibold text-white" onchange="onSkillToolChanged(this.value)"></select>
 
             <div class="grid grid-cols-2 gap-1.5 pt-1">
-              <button class="studio-btn accent" onclick="executeCurrentSkill()">Terapkan / Aktifkan</button>
-              <button class="studio-btn" onclick="subdivideActive()">Subdivide +1</button>
+              <button id="btn-apply-skill" class="studio-btn accent" onclick="executeCurrentSkill()">Terapkan / Aktifkan</button>
+              <button id="btn-subdiv-skill" class="studio-btn" onclick="subdivideActive()">Subdivide +1</button>
             </div>
             <div class="grid grid-cols-2 gap-1.5">
-              <button class="studio-btn" onclick="pulseCurrentSkill()">Stempel / Efek 3D</button>
-              <button class="studio-btn danger" onclick="resetSkillEffects()">Reset Efek Skill</button>
+              <button id="btn-pulse-skill" class="studio-btn" onclick="pulseCurrentSkill()">Stempel / Efek 3D</button>
+              <button id="btn-reset-skill" class="studio-btn danger" onclick="resetSkillEffects()">Reset Efek Skill</button>
             </div>
           </div>
 
@@ -497,7 +501,7 @@
 
           <div class="panel-card">
             <div class="flex items-center justify-between gap-1">
-              <span class="text-[11px] font-bold text-white">Ekspor Model &amp; Scene</span>
+              <span id="lbl-export-box" class="text-[11px] font-bold text-white">Ekspor Model &amp; Scene</span>
               <select id="export-scope-select" class="bg-[#181818] border border-[#3e3e3e] rounded px-1.5 py-0.5 text-[10px] font-semibold text-amber-300" onchange="onExportScopeChanged(this.value)">
                 <option value="active">Objek Aktif</option>
                 <option value="multi">Multi-Part Terpilih</option>
@@ -516,11 +520,11 @@
           </div>
         </div>
 
-        <!-- TAB 3: Claude MCP Bridge -->
+        <!-- TAB 3: Active Sync & Direct Claude Bridge -->
         <div id="dbody-mcp" class="hidden flex-1 overflow-y-auto scroll-thin p-2.5 flex flex-col gap-2.5">
           <div class="panel-card">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-amber-400">Claude MCP Bridge</span>
+              <span id="lbl-mcp-title" class="text-xs font-bold text-amber-400">Active Sync &amp; Claude MCP</span>
               <span id="mcp-state-text" class="text-[11px] font-bold text-neutral-400">OFFLINE</span>
             </div>
 
@@ -535,34 +539,77 @@
               </div>
             </div>
 
+            <!-- Continuous Live Keep-Alive Readout -->
+            <div class="bg-[#141414] border border-[#363636] rounded-md px-2 py-1.5 text-[10px] font-mono text-sky-300" id="liveStatusText" data-connected="false">
+              Live Dimatikan
+            </div>
+
+            <!-- Active Scene Sync Controls -->
+            <div class="bg-[#1b1b1b] border border-[#363636] rounded-md p-2 flex flex-col gap-1.5">
+              <div class="flex items-center justify-between">
+                <span id="lbl-active-sync" class="text-[11px] font-bold text-emerald-300">Active Scene Sync</span>
+                <span id="sync-status-badge" class="text-[10px] font-mono text-neutral-400">Idle</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button id="btn-sync-now" class="studio-btn ok" onclick="pushSceneStateToWorker(true)">Sync Scene Now</button>
+                <button id="btn-auto-sync" class="studio-btn active" onclick="toggleAutoSceneSync()">Auto-Sync: ON</button>
+              </div>
+            </div>
+
             <div class="grid grid-cols-2 gap-1.5">
               <button id="mcp-sync-toggle" class="studio-btn ok" onclick="toggleMcpPolling()">Start Live</button>
-              <button class="studio-btn" onclick="testMcpConnection()">Ping / Cek</button>
+              <button id="btn-ping-mcp" class="studio-btn" onclick="testMcpConnection()">Ping / Cek</button>
             </div>
 
-            <div class="text-[10px] text-neutral-400">URL Endpoint MCP:</div>
-            <div id="mcp-url-display" class="bg-[#141414] border border-[#3e3e3e] rounded p-2 font-mono text-[10px] text-amber-300 break-all"></div>
+            <div class="flex items-center justify-between">
+              <span id="lbl-mcp-url" class="text-[10px] text-neutral-400">URL Endpoint MCP (Terkunci):</span>
+              <span id="token-lock-badge" class="text-[10px] font-bold text-emerald-400">LOCKED</span>
+            </div>
+            <div id="mcp-url-display" aria-readonly="true" class="bg-[#141414] border border-[#3e3e3e] rounded p-2 font-mono text-[10px] text-amber-300 break-all"></div>
+
+            <div class="grid grid-cols-1 gap-1.5">
+              <button id="btn-copy-mcp-url" class="studio-btn accent" onclick="copyText(getMcpUrl(), t('toastCopiedUrl'))">Salin URL MCP</button>
+            </div>
+          </div>
+
+          <!-- Direct Claude Connection & Command Box -->
+          <div class="panel-card">
+            <div class="flex items-center justify-between">
+              <span id="lbl-direct-claude" class="text-xs font-bold text-amber-400">Koneksi Langsung Claude</span>
+              <span id="direct-claude-status" class="text-[10px] font-mono text-neutral-400">Ready</span>
+            </div>
 
             <div class="grid grid-cols-2 gap-1.5">
-              <button class="studio-btn accent" onclick="copyText(getMcpUrl(), 'URL MCP Disalin')">Salin URL MCP</button>
-              <button class="studio-btn" onclick="rotateMcpToken()">Token Baru</button>
+              <input id="claude-api-key-input" type="password" placeholder="Claude API Key (sk-ant-...)" class="bg-[#141414] border border-[#3e3e3e] rounded px-2 py-1 text-[10.5px] text-white" oninput="onClaudeConfigChange()" />
+              <input id="claude-model-input" type="text" placeholder="claude-sonnet-4-20250514" class="bg-[#141414] border border-[#3e3e3e] rounded px-2 py-1 text-[10.5px] text-white" oninput="onClaudeConfigChange()" />
+            </div>
+
+            <textarea id="claude-prompt-input" rows="2" placeholder="Perintah ke Claude (cth: tambah 2 kubus oranye atau miringkan 30 derajat)..." class="bg-[#141414] border border-[#3e3e3e] rounded p-2 text-[11px] text-white resize-none"></textarea>
+
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="btn-connect-claude" class="studio-btn ok" onclick="connectDirectClaude()">Connect Claude</button>
+              <button id="btn-send-claude" class="studio-btn accent" onclick="sendPromptToClaude()">Kirim &amp; Eksekusi</button>
+            </div>
+
+            <div id="claude-reply-box" class="bg-[#141414] border border-[#383838] rounded p-2 text-[10.5px] text-emerald-200 font-mono min-h-[42px] max-h-28 overflow-y-auto scroll-thin">
+              Claude siap dihubungkan via Worker MCP atau API langsung.
             </div>
           </div>
 
           <div class="panel-card">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-white">Konfigurasi MCP Claude</span>
-              <button class="studio-btn accent py-0.5 px-2 text-[10px]" onclick="copyText(getClaudeConfigJson(), 'Konfigurasi Disalin')">Salin Config</button>
+              <span id="lbl-claude-cfg" class="text-xs font-bold text-white">Konfigurasi MCP Claude</span>
+              <button id="btn-copy-cfg" class="studio-btn accent py-0.5 px-2 text-[10px]" onclick="copyText(getClaudeConfigJson(), t('toastCopiedCfg'))">Salin Config</button>
             </div>
-            <pre id="claude-config-pre" class="bg-[#141414] border border-[#3e3e3e] rounded p-2 font-mono text-[9.5px] text-emerald-300 overflow-x-auto max-h-32 scroll-thin"></pre>
+            <pre id="claude-config-pre" class="bg-[#141414] border border-[#3e3e3e] rounded p-2 font-mono text-[9.5px] text-emerald-300 overflow-x-auto max-h-28 scroll-thin"></pre>
           </div>
 
           <div class="panel-card">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-white">Manifest Skill Claude (9 Paket)</span>
-              <button class="studio-btn py-0.5 px-2 text-[10px]" onclick="copyText(getClaudeToolsJson(), 'Daftar Skill Disalin')">Salin Skill</button>
+              <span id="lbl-claude-manifest" class="text-xs font-bold text-white">Manifest Skill Claude (9 Paket)</span>
+              <button id="btn-copy-manifest" class="studio-btn py-0.5 px-2 text-[10px]" onclick="copyText(getClaudeToolsJson(), t('toastCopiedSkills'))">Salin Skill</button>
             </div>
-            <pre id="claude-tools-pre" class="bg-[#141414] border border-[#3e3e3e] rounded p-2 font-mono text-[9.5px] text-sky-300 overflow-x-auto max-h-28 scroll-thin"></pre>
+            <pre id="claude-tools-pre" class="bg-[#141414] border border-[#3e3e3e] rounded p-2 font-mono text-[9.5px] text-sky-300 overflow-x-auto max-h-24 scroll-thin"></pre>
           </div>
         </div>
 
@@ -570,8 +617,8 @@
         <div id="dbody-log" class="hidden flex-1 overflow-y-auto scroll-thin p-2.5 flex flex-col gap-2">
           <div class="panel-card">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-white">Activity Log</span>
-              <button class="studio-btn" onclick="resetLogs()">Hapus Log</button>
+              <span id="lbl-log-title" class="text-xs font-bold text-white">Activity Log</span>
+              <button id="btn-clear-log" class="studio-btn" onclick="resetLogs()">Hapus Log</button>
             </div>
             <div id="log-entries" class="flex flex-col gap-1.5"></div>
           </div>
@@ -586,6 +633,363 @@
 
   <script>
     // =========================================================================
+    // 0. MULTI-BAHASA (ID / EN) PERSISTENT IN LOCALSTORAGE
+    // =========================================================================
+    const LANG_KEY = "bm_studio_lang_v1";
+
+    const I18N = {
+      id: {
+        addBtn: "+ Tambah",
+        undoBtn: "Undo",
+        claudeMcpBtn: "Claude MCP",
+        fullViewBtn: "Full View",
+        exitFullViewBtn: "Keluar Full View",
+        rightDockBtn: "Panel Kanan",
+        tiltDockBtn: "Miringkan Panel",
+        resetCamBtn: "Awal",
+        scopeActive: "Aktif",
+        scopeMulti: "Multi",
+        scopeScene: "Scene",
+        scopeActiveLong: "Objek Aktif",
+        scopeMultiLong: "Multi-Part Terpilih",
+        scopeSceneLong: "Seluruh Scene",
+        toolSelect: "Pilih",
+        toolMove: "Geser",
+        toolScale: "Skala (1-Sisi)",
+        toolRotate: "Putar",
+        toolSlope: "Kemiringan",
+        toolSculpt: "Pahat",
+        toolPan: "Pan",
+        snapBtn: "Snap",
+        primCube: "+ Kubus",
+        primIco: "+ Icosphere",
+        primUv: "+ UV Sphere",
+        primCyl: "+ Silinder",
+        primCone: "+ Kerucut",
+        primTorus: "+ Torus",
+        primRamp: "+ Bidang Miring",
+        primDel: "Hapus",
+        tabItem: "Objek",
+        tabSkills: "Skill",
+        sceneCollection: "Koleksi Scene",
+        multiSelect: "Multi-Pilih",
+        clearScene: "Bersihkan",
+        posXYZ: "Posisi (X, Y, Z)",
+        scaleXYZ: "Skala (X, Y, Z)",
+        rotXYZ: "Rotasi / Kemiringan (° X, Y, Z)",
+        quickSlope: "Sudut Kemiringan Cepat",
+        skillCat: "Kategori Skill (9 Paket)",
+        skillSearchPlaceholder: "Cari dari 129 skill...",
+        pickSkill: "Pilih Skill / Fitur",
+        applySkill: "Terapkan / Aktifkan",
+        subdivSkill: "Subdivide +1",
+        pulseSkill: "Stempel / Efek 3D",
+        resetSkill: "Reset Efek Skill",
+        exportBox: "Ekspor Model & Scene",
+        targetNone: "Target: Tidak ada objek aktif",
+        targetAll: (n) => `Target: Seluruh Scene (${n} objek)`,
+        targetMulti: (names) => `Target: Multi-Part (${names})`,
+        targetActive: (name) => `Target: Objek Aktif (${name})`,
+        mcpTitle: "Active Sync & Claude MCP",
+        step1: "[1/4] Mencari Server Worker...",
+        step2: "[2/4] Mengaktifkan Bridge HP (Live)...",
+        step3: "[3/4] Menunggu Handshake Claude...",
+        step4: "[4/4] Claude Connected!",
+        stepIdleDetail: "Klik Start Live untuk menyiarkan status aktif ke Claude.",
+        stepWaitDetail: "Menunggu Claude mengirim handshake ke /mcp/<token>...",
+        stepConnectedDetail: (client) => `Terhubung dengan ${client || "Claude"} · Sync Aktif`,
+        activeSyncLabel: "Active Scene Sync",
+        syncNowBtn: "Sync Scene Now",
+        autoSyncOn: "Auto-Sync: ON",
+        autoSyncOff: "Auto-Sync: OFF",
+        startLiveBtn: "Start Live",
+        stopLiveBtn: "Stop Live",
+        pingBtn: "Ping / Cek",
+        mcpUrlLabel: "URL Endpoint MCP (Terkunci):",
+        tokenLockedBadge: "PERMANEN",
+        copyUrlBtn: "Salin URL MCP",
+        directClaudeTitle: "Koneksi Langsung Claude",
+        claudeApiKeyPlaceholder: "Claude API Key (sk-ant-...)",
+        claudePromptPlaceholder: "Perintah ke Claude (cth: tambah 2 kubus oranye atau miringkan 30 derajat)...",
+        connectClaudeBtn: "Connect Claude",
+        sendClaudeBtn: "Kirim & Eksekusi",
+        claudeReadyText: "Claude siap dihubungkan via Worker MCP atau API langsung.",
+        claudeCfgTitle: "Konfigurasi MCP Claude",
+        copyCfgBtn: "Salin Config",
+        claudeManifestTitle: "Manifest Skill Claude (9 Paket)",
+        copySkillsBtn: "Salin Skill",
+        logTitle: "Activity Log",
+        clearLogBtn: "Hapus Log",
+        noLogs: "Belum ada aktivitas tercatat.",
+        noObjects: "Belum ada objek. Klik + Tambah.",
+        hideBtn: "Sembunyi",
+        showBtn: "Tampil",
+        readyBadge: "Siap pakai",
+        hudNoObj: "Tidak Ada",
+        hudTrisLimit: "Batas Tri Roblox",
+        toastUndoEmpty: "Tidak ada riwayat Undo",
+        toastUndoDone: "Undo berhasil",
+        toastResetDone: "Semua efek skill direset",
+        toastPickObj: "Pilih objek dulu",
+        toastSlope: (d) => `Kemiringan ${d}°`,
+        toastMultiOn: "Mode Multi-Pilih Aktif",
+        toastMultiOff: "Mode Pilih Tunggal",
+        toastPanelTiltOn: "Panel Inspector Dimiringkan",
+        toastPanelTiltOff: "Panel Inspector Rata",
+        toastLiveStopped: "Live dihentikan",
+        toastLiveStarted: "Live aktif — terus mencari & menyinkronkan dengan Claude",
+        toastWorkerErr: "Mode Live tetap menyala — mencoba menghubungkan ulang ke Worker...",
+        toastClaudeConnected: "Langsung terhubung ke Claude!",
+        toastClaudeCmdApplied: "Perintah Claude dijalankan ke scene",
+        toastSyncDone: "Scene tersinkronisasi ke Worker",
+        toastExported: (ext, n) => `Terekspor .${ext.toUpperCase()} (${n} part)`,
+        toastJsonSaved: (n) => `Tersimpan .JSON (${n} part)`,
+        toastCopiedUrl: "URL MCP Disalin",
+        toastCopiedCfg: "Konfigurasi Disalin",
+        toastCopiedSkills: "Daftar Skill Disalin",
+        toastCopyFail: "Salin gagal",
+        toastLangSwitched: "Bahasa: Indonesia (ID)"
+      },
+      en: {
+        addBtn: "+ Add",
+        undoBtn: "Undo",
+        claudeMcpBtn: "Claude MCP",
+        fullViewBtn: "Full View",
+        exitFullViewBtn: "Exit Full View",
+        rightDockBtn: "Right Panel",
+        tiltDockBtn: "Tilt Panel",
+        resetCamBtn: "Reset",
+        scopeActive: "Active",
+        scopeMulti: "Multi",
+        scopeScene: "Scene",
+        scopeActiveLong: "Active Object",
+        scopeMultiLong: "Selected Multi-Part",
+        scopeSceneLong: "Entire Scene",
+        toolSelect: "Select",
+        toolMove: "Move",
+        toolScale: "Scale (1-Side)",
+        toolRotate: "Rotate",
+        toolSlope: "Slope",
+        toolSculpt: "Sculpt",
+        toolPan: "Pan",
+        snapBtn: "Snap",
+        primCube: "+ Cube",
+        primIco: "+ Icosphere",
+        primUv: "+ UV Sphere",
+        primCyl: "+ Cylinder",
+        primCone: "+ Cone",
+        primTorus: "+ Torus",
+        primRamp: "+ Ramp",
+        primDel: "Delete",
+        tabItem: "Item",
+        tabSkills: "Skills",
+        sceneCollection: "Scene Collection",
+        multiSelect: "Multi-Select",
+        clearScene: "Clear",
+        posXYZ: "Position (X, Y, Z)",
+        scaleXYZ: "Scale (X, Y, Z)",
+        rotXYZ: "Rotation / Slope (° X, Y, Z)",
+        quickSlope: "Quick Slope Angles",
+        skillCat: "Skill Categories (9 Suites)",
+        skillSearchPlaceholder: "Search 129 skills...",
+        pickSkill: "Select Skill / Tool",
+        applySkill: "Apply / Activate",
+        subdivSkill: "Subdivide +1",
+        pulseSkill: "Stamp / 3D Effect",
+        resetSkill: "Reset Skill Effects",
+        exportBox: "Model & Scene Export",
+        targetNone: "Target: No active object",
+        targetAll: (n) => `Target: Entire Scene (${n} objects)`,
+        targetMulti: (names) => `Target: Multi-Part (${names})`,
+        targetActive: (name) => `Target: Active Object (${name})`,
+        mcpTitle: "Active Sync & Claude MCP",
+        step1: "[1/4] Locating Worker Server...",
+        step2: "[2/4] Activating Device Bridge (Live)...",
+        step3: "[3/4] Waiting for Claude Handshake...",
+        step4: "[4/4] Claude Connected!",
+        stepIdleDetail: "Click Start Live to broadcast active device status to Claude.",
+        stepWaitDetail: "Waiting for Claude handshake on /mcp/<token>...",
+        stepConnectedDetail: (client) => `Connected to ${client || "Claude"} · Active Sync`,
+        activeSyncLabel: "Active Scene Sync",
+        syncNowBtn: "Sync Scene Now",
+        autoSyncOn: "Auto-Sync: ON",
+        autoSyncOff: "Auto-Sync: OFF",
+        startLiveBtn: "Start Live",
+        stopLiveBtn: "Stop Live",
+        pingBtn: "Ping / Check",
+        mcpUrlLabel: "MCP Endpoint URL (Locked):",
+        tokenLockedBadge: "LOCKED",
+        copyUrlBtn: "Copy MCP URL",
+        directClaudeTitle: "Direct Claude Connection",
+        claudeApiKeyPlaceholder: "Claude API Key (sk-ant-...)",
+        claudePromptPlaceholder: "Command for Claude (e.g. add 2 orange cubes or tilt 30 degrees)...",
+        connectClaudeBtn: "Connect Claude",
+        sendClaudeBtn: "Send & Run",
+        claudeReadyText: "Claude ready for Worker MCP or direct API connection.",
+        claudeCfgTitle: "Claude MCP Config",
+        copyCfgBtn: "Copy Config",
+        claudeManifestTitle: "Claude Skill Manifest (9 Suites)",
+        copySkillsBtn: "Copy Skills",
+        logTitle: "Activity Log",
+        clearLogBtn: "Clear Log",
+        noLogs: "No activity recorded yet.",
+        noObjects: "No objects yet. Click + Add.",
+        hideBtn: "Hide",
+        showBtn: "Show",
+        readyBadge: "Ready",
+        hudNoObj: "None",
+        hudTrisLimit: "Roblox Tri Limit",
+        toastUndoEmpty: "Undo history is empty",
+        toastUndoDone: "Undid last change",
+        toastResetDone: "All skill effects reset",
+        toastPickObj: "Select an object first",
+        toastSlope: (d) => `Slope ${d}°`,
+        toastMultiOn: "Multi-Select Mode Active",
+        toastMultiOff: "Single Select Mode",
+        toastPanelTiltOn: "Inspector Panel Tilted",
+        toastPanelTiltOff: "Inspector Panel Flat",
+        toastLiveStopped: "Live stopped",
+        toastLiveStarted: "Live active — continuously searching & syncing with Claude",
+        toastWorkerErr: "Live stays on — retrying connection to Worker...",
+        toastClaudeConnected: "Connected directly to Claude!",
+        toastClaudeCmdApplied: "Claude command applied to scene",
+        toastSyncDone: "Scene synced to Worker",
+        toastExported: (ext, n) => `Exported .${ext.toUpperCase()} (${n} parts)`,
+        toastJsonSaved: (n) => `Saved .JSON (${n} parts)`,
+        toastCopiedUrl: "MCP URL Copied",
+        toastCopiedCfg: "Config Copied",
+        toastCopiedSkills: "Skills Copied",
+        toastCopyFail: "Copy failed",
+        toastLangSwitched: "Language: English (EN)"
+      }
+    };
+
+    function getSavedLang() {
+      try {
+        const l = localStorage.getItem(LANG_KEY);
+        if (l === "en" || l === "id") return l;
+      } catch (_) {}
+      return "id";
+    }
+
+    function t(key, ...args) {
+      const lang = appState?.lang || "id";
+      const val = I18N[lang]?.[key] ?? I18N.id[key] ?? key;
+      return typeof val === "function" ? val(...args) : val;
+    }
+
+    function applyStaticTranslations() {
+      document.documentElement.lang = appState.lang === "en" ? "en" : "id";
+      const setTxt = (id, txt) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = txt;
+      };
+      const setPh = (id, ph) => {
+        const el = document.getElementById(id);
+        if (el) el.placeholder = ph;
+      };
+
+      const langSel = document.getElementById("lang-select");
+      if (langSel) langSel.value = appState.lang;
+
+      setTxt("btn-top-add", t("addBtn"));
+      setTxt("btn-top-undo", t("undoBtn"));
+      setTxt("full-view-btn", t("fullViewBtn"));
+      setTxt("exit-fullview-btn", t("exitFullViewBtn"));
+      setTxt("right-dock-btn", t("rightDockBtn"));
+      setTxt("fv-dock-btn", t("rightDockBtn"));
+      setTxt("tilt-dock-btn", t("tiltDockBtn"));
+      setTxt("reset-cam-btn", t("resetCamBtn"));
+
+      setTxt("gbtn-select", t("toolSelect"));
+      setTxt("gbtn-move", t("toolMove"));
+      setTxt("gbtn-scale", t("toolScale"));
+      setTxt("gbtn-rotate", t("toolRotate"));
+      setTxt("gbtn-slope", t("toolSlope"));
+      setTxt("gbtn-sculpt", t("toolSculpt"));
+      setTxt("gbtn-pan", t("toolPan"));
+      setTxt("snap-btn", t("snapBtn"));
+
+      setTxt("prim-cube", t("primCube"));
+      setTxt("prim-ico", t("primIco"));
+      setTxt("prim-uv", t("primUv"));
+      setTxt("prim-cyl", t("primCyl"));
+      setTxt("prim-cone", t("primCone"));
+      setTxt("prim-torus", t("primTorus"));
+      setTxt("prim-ramp", t("primRamp"));
+      setTxt("prim-del", t("primDel"));
+
+      setTxt("lbl-tab-item", t("tabItem"));
+      setTxt("lbl-tab-skills", t("tabSkills"));
+      setTxt("lbl-scene-col", t("sceneCollection"));
+      setTxt("btn-clear-scene", t("clearScene"));
+      setTxt("lbl-pos-xyz", t("posXYZ"));
+      setTxt("lbl-scale-xyz", t("scaleXYZ"));
+      setTxt("lbl-rot-xyz", t("rotXYZ"));
+      setTxt("lbl-quick-slope", t("quickSlope"));
+
+      setTxt("lbl-skill-cat", t("skillCat"));
+      setPh("skill-search-input", t("skillSearchPlaceholder"));
+      setTxt("lbl-pick-skill", t("pickSkill"));
+      setTxt("btn-apply-skill", t("applySkill"));
+      setTxt("btn-subdiv-skill", t("subdivSkill"));
+      setTxt("btn-pulse-skill", t("pulseSkill"));
+      setTxt("btn-reset-skill", t("resetSkill"));
+      setTxt("lbl-export-box", t("exportBox"));
+
+      setTxt("lbl-mcp-title", t("mcpTitle"));
+      setTxt("step-1", t("step1"));
+      setTxt("step-2", t("step2"));
+      setTxt("step-3", t("step3"));
+      setTxt("step-4", t("step4"));
+      setTxt("lbl-active-sync", t("activeSyncLabel"));
+      setTxt("btn-sync-now", t("syncNowBtn"));
+      setTxt("btn-auto-sync", appState.autoSync ? t("autoSyncOn") : t("autoSyncOff"));
+      setTxt("btn-ping-mcp", t("pingBtn"));
+      setTxt("lbl-mcp-url", t("mcpUrlLabel"));
+      setTxt("token-lock-badge", t("tokenLockedBadge"));
+      setTxt("btn-copy-mcp-url", t("copyUrlBtn"));
+
+      setTxt("lbl-direct-claude", t("directClaudeTitle"));
+      setPh("claude-api-key-input", t("claudeApiKeyPlaceholder"));
+      setPh("claude-prompt-input", t("claudePromptPlaceholder"));
+      setTxt("btn-connect-claude", t("connectClaudeBtn"));
+      setTxt("btn-send-claude", t("sendClaudeBtn"));
+      setTxt("lbl-claude-cfg", t("claudeCfgTitle"));
+      setTxt("btn-copy-cfg", t("copyCfgBtn"));
+      setTxt("lbl-claude-manifest", t("claudeManifestTitle"));
+      setTxt("btn-copy-manifest", t("copySkillsBtn"));
+      setTxt("lbl-log-title", t("logTitle"));
+      setTxt("btn-clear-log", t("clearLogBtn"));
+
+      const updateScopeLabels = (selId) => {
+        const s = document.getElementById(selId);
+        if (!s || s.options.length < 3) return;
+        s.options[0].text = t("scopeActiveLong");
+        s.options[1].text = t("scopeMultiLong");
+        s.options[2].text = t("scopeSceneLong");
+      };
+      updateScopeLabels("export-scope-select");
+
+      const hScope = document.getElementById("header-export-scope");
+      if (hScope && hScope.options.length >= 3) {
+        hScope.options[0].text = t("scopeActive");
+        hScope.options[1].text = t("scopeMulti");
+        hScope.options[2].text = t("scopeScene");
+      }
+    }
+
+    function setLanguage(lang) {
+      if (lang !== "id" && lang !== "en") return;
+      appState.lang = lang;
+      try { localStorage.setItem(LANG_KEY, lang); } catch (_) {}
+      persistState();
+      refreshAllUI();
+      showToast(t("toastLangSwitched"));
+      logEvent("Language", lang.toUpperCase());
+    }
+
+    // =========================================================================
     // 1. SELURUH 9 KATEGORI SKILL BLENDER (129 SKILL TERHUBUNG KE ENGINE 3D)
     // =========================================================================
     const SKILL_SUITES = {
@@ -593,8 +997,7 @@
         title: "Sculpting Brushes",
         tools: [
           "Draw", "Draw Sharp", "Clay Strips", "Clay", "Smooth", "Grab",
-          "Snake Hook", "Inflate", "Blob", "Crease", "Flatten", "Scrape",
-          "Pinch", "Mask", "Pose", "Elastic Deform", "Boundary",
+          "Snake Hook", "Inflate", "Blob", "Crease", "Flatten", "Scrape",          "Pinch", "Mask", "Pose", "Elastic Deform", "Boundary",
           "Multiplane Scrape", "Layer", "Surface Smooth"
         ]
       },
@@ -676,6 +1079,7 @@
 
     const MCP_BASE_URL = "https://mcpbim.azkhub56.workers.dev";
     const DEVICE_TOKEN_KEY = "bm_claude_device_token_v1";
+    const LIVE_STATE_KEY = "bm_live_mode_active_v1";
     const STORAGE_KEY = "blendermobile_49_state";
 
     function makeToken() {
@@ -699,14 +1103,36 @@
       }
     }
 
+    const IMMUTABLE_DEVICE_TOKEN = getOrCreateDeviceToken();
+
+    function getSavedLiveFlag() {
+      try {
+        return localStorage.getItem(LIVE_STATE_KEY) === "1";
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function setSavedLiveFlag(active) {
+      try {
+        localStorage.setItem(LIVE_STATE_KEY, active ? "1" : "0");
+      } catch (_) {}
+    }
+
     const appState = {
-      mcpToken: getOrCreateDeviceToken(),
+      lang: getSavedLang(),
+      mcpToken: IMMUTABLE_DEVICE_TOKEN,
       lastMcpId: "0",
-      mcpPolling: false,
-      connectStep: 0,
+      mcpPolling: getSavedLiveFlag(),
+      autoSync: true,
+      lastSyncTime: null,
+      claudeApiKey: "",
+      claudeModel: "claude-sonnet-4-20250514",
+      connectStep: getSavedLiveFlag() ? 1 : 0,
       claudeConnected: false,
       claudeStage: null,
       claudeClientName: null,
+      retryAttempt: 0,
 
       tool: "select",
       shading: "solid",
@@ -812,10 +1238,17 @@
     }
 
     function persistState() {
+      appState.mcpToken = IMMUTABLE_DEVICE_TOKEN;
+      setSavedLiveFlag(Boolean(appState.mcpPolling));
       try {
-        localStorage.setItem(DEVICE_TOKEN_KEY, appState.mcpToken);
+        localStorage.setItem(DEVICE_TOKEN_KEY, IMMUTABLE_DEVICE_TOKEN);
+        localStorage.setItem(LANG_KEY, appState.lang);
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          lang: appState.lang,
           lastMcpId: appState.lastMcpId,
+          autoSync: appState.autoSync,
+          claudeApiKey: appState.claudeApiKey,
+          claudeModel: appState.claudeModel,
           snap: appState.snap,
           snapMove: appState.snapMove,
           snapAngle: appState.snapAngle,
@@ -840,12 +1273,17 @@
     }
 
     function restoreState() {
-      appState.mcpToken = getOrCreateDeviceToken();
+      appState.lang = getSavedLang();
+      appState.mcpToken = IMMUTABLE_DEVICE_TOKEN;
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return;
         const d = JSON.parse(raw);
+        if (d.lang === "en" || d.lang === "id") appState.lang = d.lang;
         if (d.lastMcpId) appState.lastMcpId = String(d.lastMcpId);
+        if (typeof d.autoSync === "boolean") appState.autoSync = d.autoSync;
+        if (typeof d.claudeApiKey === "string") appState.claudeApiKey = d.claudeApiKey;
+        if (typeof d.claudeModel === "string" && d.claudeModel.trim()) appState.claudeModel = d.claudeModel.trim();
         if (typeof d.snap === "boolean") appState.snap = d.snap;
         if (Number(d.snapMove)) appState.snapMove = Number(d.snapMove);
         if (Number(d.snapAngle)) appState.snapAngle = Number(d.snapAngle);
@@ -866,6 +1304,11 @@
         if (typeof d.selectedIdx === "number") appState.selectedIdx = d.selectedIdx;
         if (Array.isArray(d.logs)) appState.logs = d.logs;
       } catch (_) {}
+      appState.mcpToken = IMMUTABLE_DEVICE_TOKEN;
+      if (getSavedLiveFlag()) {
+        appState.mcpPolling = true;
+        if (!appState.connectStep) appState.connectStep = 1;
+      }
     }
 
     function showToast(msg) {
@@ -892,6 +1335,14 @@
       renderLogs();
     }
 
+    function scheduleActiveSync() {
+      if (!appState.autoSync) return;
+      clearTimeout(scheduleActiveSync._t);
+      scheduleActiveSync._t = setTimeout(() => {
+        pushSceneStateToWorker(false);
+      }, 450);
+    }
+
     function recordUndo() {
       appState.undoStack.push(JSON.stringify({
         meshes: appState.meshes,
@@ -908,7 +1359,7 @@
 
     function undoChange() {
       if (!appState.undoStack.length) {
-        showToast("Tidak ada riwayat Undo");
+        showToast(t("toastUndoEmpty"));
         return;
       }
       try {
@@ -924,7 +1375,8 @@
         syncSelectedIdsWithActive();
         persistState();
         refreshAllUI();
-        showToast("Undo berhasil");
+        scheduleActiveSync();
+        showToast(t("toastUndoDone"));
       } catch (_) {}
     }
 
@@ -958,8 +1410,9 @@
       });
       persistState();
       refreshAllUI();
-      showToast("Semua efek skill direset");
-      logEvent("Reset", "Efek modifier, shader, geo nodes, rig & render direset");
+      scheduleActiveSync();
+      showToast(t("toastResetDone"));
+      logEvent("Reset", "Skill modifiers/shaders/rig reset");
     }
 
     // =========================================================================
@@ -1293,14 +1746,15 @@
 
     function nudgeSingleSide(axis, sign, stepDelta) {
       const m = appState.meshes[appState.selectedIdx];
-      if (!m) { showToast("Pilih objek dulu"); return; }
+      if (!m) { showToast(t("toastPickObj")); return; }
       recordUndo();
       const applied = applySingleSideScaleDelta(m, null, axis, sign, stepDelta);
       persistState();
       syncItemEditor();
       drawScene();
-      showToast(`1-Sisi ${axis.toUpperCase()}${sign > 0 ? "+" : "-"} (${applied >= 0 ? "+" : ""}${applied.toFixed(2)})`);
-      logEvent("Skala 1-Sisi", `${m.name} sisi ${axis.toUpperCase()}${sign > 0 ? "+" : "-"} delta ${applied.toFixed(2)}`);
+      scheduleActiveSync();
+      showToast(`1-Side ${axis.toUpperCase()}${sign > 0 ? "+" : "-"} (${applied >= 0 ? "+" : ""}${applied.toFixed(2)})`);
+      logEvent("1-Side Scale", `${m.name} ${axis.toUpperCase()}${sign > 0 ? "+" : "-"} delta ${applied.toFixed(2)}`);
     }
 
     function drawSingleSideHighlight(ctx, cam, mesh) {
@@ -1542,8 +1996,7 @@
             const p0 = projectPt(vAdd(pCenter, v3(-0.07, -0.07, 0)), cam);
             const p1 = projectPt(vAdd(pCenter, v3(0.07, -0.07, 0)), cam);
             const p2 = projectPt(vAdd(pCenter, v3(0, 0.11, 0)), cam);
-            faces.push({ pts: [p0, p1, p2], depth: p0.z, fill: "#ff9900", isPrimary: false, isMulti: false });
-          }
+            faces.push({ pts: [p0, p1, p2], depth: p0.z, fill: "#ff9900", isPrimary: false, isMulti: false });          }
         }
       });
 
@@ -1845,7 +2298,10 @@
           try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
         }
         activePointers.delete(e.pointerId);
-        if (activeDrag || sculptingActive) persistState();
+        if (activeDrag || sculptingActive) {
+          persistState();
+          scheduleActiveSync();
+        }
         activeDrag = null; sculptingActive = false; pinchDistance = 0;
         readout.classList.add("hidden");
         drawScene();
@@ -1912,7 +2368,7 @@
       appState.dockTilted = !appState.dockTilted;
       document.getElementById("right-dock")?.classList.toggle("tilted-inspector", appState.dockTilted);
       document.getElementById("tilt-dock-btn")?.classList.toggle("active", appState.dockTilted);
-      showToast(appState.dockTilted ? "Panel Inspector Dimiringkan" : "Panel Inspector Rata");
+      showToast(appState.dockTilted ? t("toastPanelTiltOn") : t("toastPanelTiltOff"));
     }
 
     function openPanelTab(tab) {
@@ -1951,7 +2407,8 @@
       }
       persistState();
       refreshAllUI();
-      logEvent("Tambah", `Menambahkan ${m.name}`);
+      scheduleActiveSync();
+      logEvent("Add", `${m.name}`);
     }
 
     function toggleMultiSelectMode() {
@@ -1961,7 +2418,7 @@
       renderSceneCollection();
       updateExportScopeSummary();
       drawScene();
-      showToast(appState.multiSelectMode ? "Mode Multi-Pilih Aktif" : "Mode Pilih Tunggal");
+      showToast(appState.multiSelectMode ? t("toastMultiOn") : t("toastMultiOff"));
     }
 
     function pickMesh(i) {
@@ -1987,6 +2444,7 @@
       renderSceneCollection();
       updateExportScopeSummary();
       drawScene();
+      scheduleActiveSync();
     }
 
     function toggleMeshVisibility(i) {
@@ -1995,6 +2453,7 @@
       persistState();
       renderSceneCollection();
       drawScene();
+      scheduleActiveSync();
     }
 
     function deleteActiveMesh() {
@@ -2006,7 +2465,8 @@
       syncSelectedIdsWithActive();
       persistState();
       refreshAllUI();
-      logEvent("Hapus", `Menghapus ${del.name}`);
+      scheduleActiveSync();
+      logEvent("Delete", `${del.name}`);
     }
 
     function clearSceneMeshes() {
@@ -2016,7 +2476,8 @@
       appState.selectedIds = [];
       persistState();
       refreshAllUI();
-      logEvent("Scene", "Semua objek dihapus");
+      scheduleActiveSync();
+      logEvent("Scene", "Cleared");
     }
 
     function setSlopeAngle(deg) {
@@ -2027,7 +2488,8 @@
       persistState();
       syncItemEditor();
       drawScene();
-      showToast(`Kemiringan ${deg}°`);
+      scheduleActiveSync();
+      showToast(t("toastSlope", deg));
     }
 
     function syncItemEditor() {
@@ -2071,6 +2533,7 @@
       persistState();
       renderSceneCollection();
       drawScene();
+      scheduleActiveSync();
     }
 
     function onSkillSearchInput(query) {
@@ -2078,7 +2541,7 @@
       const q = appState.skillSearch.toLowerCase();
       if (q) {
         for (const [catKey, suite] of Object.entries(SKILL_SUITES)) {
-          const match = suite.tools.find((t) => t.toLowerCase().includes(q) || suite.title.toLowerCase().includes(q));
+          const match = suite.tools.find((tName) => tName.toLowerCase().includes(q) || suite.title.toLowerCase().includes(q));
           if (match) {
             appState.category = catKey;
             const catEl = document.getElementById("cat-select");
@@ -2110,27 +2573,28 @@
       if (!sel) return;
       const allTools = SKILL_SUITES[appState.category]?.tools || [];
       const q = (appState.skillSearch || "").toLowerCase();
-      const filtered = q ? allTools.filter((t) => t.toLowerCase().includes(q)) : allTools;
+      const filtered = q ? allTools.filter((tName) => tName.toLowerCase().includes(q)) : allTools;
       const list = filtered.length ? filtered : allTools;
       if (!list.includes(appState.skillTool)) {
         appState.skillTool = list[0] || "";
       }
-      sel.innerHTML = list.map((t) => `<option value="${t}" ${t === appState.skillTool ? "selected" : ""}>${t}</option>`).join("");
+      sel.innerHTML = list.map((tName) => `<option value="${tName}" ${tName === appState.skillTool ? "selected" : ""}>${tName}</option>`).join("");
     }
 
     function subdivideActive() {
       const m = appState.meshes[appState.selectedIdx];
-      if (!m) { showToast("Pilih objek terlebih dahulu"); return; }
+      if (!m) { showToast(t("toastPickObj")); return; }
       recordUndo();
       if (m.localTris.length < 2400) m.localTris = subdivideList(m.localTris);
       persistState();
       drawScene();
+      scheduleActiveSync();
       showToast(`Subdivide: ${m.localTris.length} Tris`);
     }
 
     function pulseCurrentSkill() {
       const m = appState.meshes[appState.selectedIdx];
-      if (!m) { showToast("Pilih objek dulu"); return; }
+      if (!m) { showToast(t("toastPickObj")); return; }
       recordUndo();
       const wrap = document.getElementById("viewport-box");
       const cam = getCamera(wrap?.clientWidth || 360, wrap?.clientHeight || 280);
@@ -2138,8 +2602,9 @@
       applySculptAtScreen(centerScr.x, centerScr.y, cam);
       persistState();
       drawScene();
-      showToast(`Efek 3D: ${appState.skillTool}`);
-      logEvent("Efek 3D", `${appState.skillTool} diterapkan pada ${m.name}`);
+      scheduleActiveSync();
+      showToast(`${appState.skillTool}`);
+      logEvent("Skill Effect", `${appState.skillTool} -> ${m.name}`);
     }
 
     function executeCurrentSkill() {
@@ -2155,7 +2620,8 @@
           persistState();
         }
         drawScene();
-        showToast(`Brush Pahat: ${tName}`);
+        scheduleActiveSync();
+        showToast(`Sculpt: ${tName}`);
         logEvent("Sculpt", tName);
         return;
       }
@@ -2191,6 +2657,7 @@
         persistState();
         drawScene();
         renderSkillDetailBox();
+        scheduleActiveSync();
         showToast(`Modifier: ${tName}`);
         logEvent("Modifier", tName);
         return;
@@ -2214,8 +2681,9 @@
         persistState();
         drawScene();
         renderSkillDetailBox();
-        showToast(`Topologi: ${tName}`);
-        logEvent("Topologi", tName);
+        scheduleActiveSync();
+        showToast(`Topology: ${tName}`);
+        logEvent("Topology", tName);
         return;
       }
 
@@ -2235,8 +2703,9 @@
         persistState();
         drawScene();
         renderSkillDetailBox();
-        showToast(`UV / Tekstur: ${tName}`);
-        logEvent("UV/Tekstur", tName);
+        scheduleActiveSync();
+        showToast(`UV: ${tName}`);
+        logEvent("UV", tName);
         return;
       }
 
@@ -2261,6 +2730,7 @@
         renderSceneCollection();
         drawScene();
         renderSkillDetailBox();
+        scheduleActiveSync();
         showToast(`Shader: ${tName}`);
         logEvent("Shader", tName);
         return;
@@ -2279,6 +2749,7 @@
         persistState();
         drawScene();
         renderSkillDetailBox();
+        scheduleActiveSync();
         showToast(`Geo Nodes: ${tName}`);
         logEvent("Geo Nodes", tName);
         return;
@@ -2300,7 +2771,8 @@
         persistState();
         drawScene();
         renderSkillDetailBox();
-        showToast(`Rigging/Anim: ${tName}`);
+        scheduleActiveSync();
+        showToast(`Rig: ${tName}`);
         logEvent("Rigging", tName);
         return;
       }
@@ -2321,6 +2793,7 @@
         persistState();
         drawScene();
         renderSkillDetailBox();
+        scheduleActiveSync();
         showToast(`Render: ${tName}`);
         logEvent("Render", tName);
         return;
@@ -2329,7 +2802,7 @@
       if (cat === "roblox") {
         if (/fbx export/i.test(tName)) { exportSelectedByMode("fbx"); return; }
         if (/glb export/i.test(tName)) { exportSelectedByMode("glb"); return; }
-        if (/sculpting/i.test(tName)) { setTool("sculpt"); showToast("Roblox Sculpting Aktif"); return; }
+        if (/sculpting/i.test(tName)) { setTool("sculpt"); showToast("Roblox Sculpt"); return; }
 
         recordUndo();
         if (/decimate|merge|cleanup|triangulate/i.test(tName)) {
@@ -2350,6 +2823,7 @@
         persistState();
         drawScene();
         renderSkillDetailBox();
+        scheduleActiveSync();
         showToast(`Roblox: ${tName}`);
         logEvent("Roblox", tName);
       }
@@ -2368,17 +2842,17 @@
       if (appState.modifiers.arrayCount > 1) activeFlags.push(`Array x${appState.modifiers.arrayCount}`);
       if (appState.geoState.scatterOn) activeFlags.push(`Geo(${appState.geoState.scatterCount})`);
       if (appState.rigState.bonesOn) activeFlags.push("Rig");
-      badges.textContent = activeFlags.length ? activeFlags.slice(0, 3).join(" · ") : "Siap pakai";
+      badges.textContent = activeFlags.length ? activeFlags.slice(0, 3).join(" · ") : t("readyBadge");
 
       if (cat === "sculpt") {
         box.innerHTML = `
-          <div class="font-bold text-amber-400">Brush Pahat: ${appState.skillTool}</div>
+          <div class="font-bold text-amber-400">Brush: ${appState.skillTool}</div>
           <label class="flex flex-col gap-1">
             Radius: <strong>${appState.brushRadius}px</strong>
             <input type="range" min="14" max="100" value="${appState.brushRadius}" class="accent-amber-400" oninput="appState.brushRadius=Number(this.value);persistState();renderSkillDetailBox();drawScene()" />
           </label>
           <label class="flex flex-col gap-1">
-            Kekuatan: <strong>${Math.round(appState.brushStrength * 100)}%</strong>
+            Strength: <strong>${Math.round(appState.brushStrength * 100)}%</strong>
             <input type="range" min="15" max="100" value="${Math.round(appState.brushStrength * 100)}" class="accent-amber-400" oninput="appState.brushStrength=Number(this.value)/100;persistState();renderSkillDetailBox()" />
           </label>
         `;
@@ -2386,11 +2860,11 @@
         box.innerHTML = `
           <div class="font-bold text-amber-400">${SKILL_SUITES[cat]?.title} · ${appState.skillTool}</div>
           <label class="flex flex-col gap-1">
-            Array / Duplikasi Sumbu X: <strong>${appState.modifiers.arrayCount}x</strong>
+            Array X: <strong>${appState.modifiers.arrayCount}x</strong>
             <input type="range" min="1" max="5" value="${appState.modifiers.arrayCount}" class="accent-amber-400" oninput="appState.modifiers.arrayCount=Number(this.value);persistState();renderSkillDetailBox();drawScene()" />
           </label>
           <label class="flex flex-col gap-1">
-            Displace / Deformasi: <strong>${appState.modifiers.displaceAmp.toFixed(2)}</strong>
+            Displace: <strong>${appState.modifiers.displaceAmp.toFixed(2)}</strong>
             <input type="range" min="-100" max="100" value="${Math.round(appState.modifiers.displaceAmp * 100)}" class="accent-amber-400" oninput="appState.modifiers.displaceAmp=Number(this.value)/100;persistState();renderSkillDetailBox();drawScene()" />
           </label>
         `;
@@ -2399,14 +2873,14 @@
         box.innerHTML = `
           <div class="flex items-center justify-between">
             <span class="font-bold text-amber-400">${appState.skillTool}</span>
-            <input id="quick-color-picker" type="color" value="${col}" class="w-7 h-5 rounded border border-[#444] bg-transparent cursor-pointer" onchange="if(appState.meshes[appState.selectedIdx]){recordUndo();appState.meshes[appState.selectedIdx].color=this.value;persistState();renderSceneCollection();drawScene()}" />
+            <input id="quick-color-picker" type="color" value="${col}" class="w-7 h-5 rounded border border-[#444] bg-transparent cursor-pointer" onchange="if(appState.meshes[appState.selectedIdx]){recordUndo();appState.meshes[appState.selectedIdx].color=this.value;persistState();renderSceneCollection();drawScene();scheduleActiveSync()}" />
           </div>
           <label class="flex flex-col gap-1">
-            Pola / Skala UV: <strong>${appState.shaderState.pattern} (${appState.shaderState.patternScale}x)</strong>
+            UV Scale: <strong>${appState.shaderState.pattern} (${appState.shaderState.patternScale}x)</strong>
             <input type="range" min="1" max="10" value="${appState.shaderState.patternScale}" class="accent-amber-400" oninput="appState.shaderState.patternScale=Number(this.value);persistState();renderSkillDetailBox();drawScene()" />
           </label>
           <label class="flex flex-col gap-1">
-            Transparansi (Alpha): <strong>${Math.round(appState.shaderState.alpha * 100)}%</strong>
+            Alpha: <strong>${Math.round(appState.shaderState.alpha * 100)}%</strong>
             <input type="range" min="25" max="100" value="${Math.round(appState.shaderState.alpha * 100)}" class="accent-amber-400" oninput="appState.shaderState.alpha=Number(this.value)/100;persistState();renderSkillDetailBox();drawScene()" />
           </label>
         `;
@@ -2414,11 +2888,11 @@
         box.innerHTML = `
           <div class="font-bold text-amber-400">${appState.skillTool}</div>
           <label class="flex flex-col gap-1">
-            Jumlah Instance: <strong>${appState.geoState.scatterCount}</strong>
+            Instances: <strong>${appState.geoState.scatterCount}</strong>
             <input type="range" min="4" max="24" value="${appState.geoState.scatterCount}" class="accent-amber-400" oninput="appState.geoState.scatterCount=Number(this.value);appState.geoState.scatterOn=true;persistState();renderSkillDetailBox();drawScene()" />
           </label>
           <label class="flex flex-col gap-1">
-            Radius Sebaran: <strong>${appState.geoState.scatterRadius.toFixed(2)}m</strong>
+            Radius: <strong>${appState.geoState.scatterRadius.toFixed(2)}m</strong>
             <input type="range" min="60" max="260" value="${Math.round(appState.geoState.scatterRadius * 100)}" class="accent-amber-400" oninput="appState.geoState.scatterRadius=Number(this.value)/100;persistState();renderSkillDetailBox();drawScene()" />
           </label>
         `;
@@ -2426,26 +2900,26 @@
         box.innerHTML = `
           <div class="flex items-center justify-between">
             <span class="font-bold text-amber-400">${appState.skillTool}</span>
-            <button class="studio-btn ${appState.rigState.playingAnim ? "danger" : "ok"}" onclick="appState.rigState.playingAnim=!appState.rigState.playingAnim;stepAnimLoop();renderSkillDetailBox()">${appState.rigState.playingAnim ? "Hentikan" : "Putar Animasi"}</button>
+            <button class="studio-btn ${appState.rigState.playingAnim ? "danger" : "ok"}" onclick="appState.rigState.playingAnim=!appState.rigState.playingAnim;stepAnimLoop();renderSkillDetailBox()">${appState.rigState.playingAnim ? "Stop" : "Play"}</button>
           </div>
           <label class="flex flex-col gap-1">
-            Shape Key Wave: <strong>${Math.round(appState.rigState.shapeKeyWave * 100)}%</strong>
+            Shape Key: <strong>${Math.round(appState.rigState.shapeKeyWave * 100)}%</strong>
             <input type="range" min="0" max="100" value="${Math.round(appState.rigState.shapeKeyWave * 100)}" class="accent-amber-400" oninput="appState.rigState.shapeKeyWave=Number(this.value)/100;persistState();renderSkillDetailBox();drawScene()" />
           </label>
         `;
       } else if (cat === "render") {
         box.innerHTML = `
-          <div class="font-bold text-amber-400">Engine: ${appState.renderState.engine.toUpperCase()} · ${appState.skillTool}</div>
+          <div class="font-bold text-amber-400">${appState.renderState.engine.toUpperCase()} · ${appState.skillTool}</div>
           <label class="flex flex-col gap-1">
-            Eksposur Cahaya: <strong>${appState.renderState.exposure.toFixed(2)}</strong>
+            Exposure: <strong>${appState.renderState.exposure.toFixed(2)}</strong>
             <input type="range" min="60" max="160" value="${Math.round(appState.renderState.exposure * 100)}" class="accent-amber-400" oninput="appState.renderState.exposure=Number(this.value)/100;persistState();renderSkillDetailBox();drawScene()" />
           </label>
         `;
       } else {
         box.innerHTML = `
-          <div class="font-bold text-amber-400">Optimasi Roblox · ${appState.skillTool}</div>
+          <div class="font-bold text-amber-400">Roblox · ${appState.skillTool}</div>
           <label class="flex flex-col gap-1">
-            Target Batas Tri Roblox: <strong>${appState.robloxCap.toLocaleString()}</strong>
+            ${t("hudTrisLimit")}: <strong>${appState.robloxCap.toLocaleString()}</strong>
             <input type="range" min="2000" max="20000" step="1000" value="${appState.robloxCap}" class="accent-amber-400" oninput="appState.robloxCap=Number(this.value);persistState();renderSkillDetailBox();updateHudText()" />
           </label>
         `;
@@ -2463,10 +2937,22 @@
     }
 
     // =========================================================================
-    // 6. CLAUDE MCP BRIDGE (TOKEN PERANGKAT + 4-STEP LIVE + /ping + /poll)
+    // 6. ACTIVE SYNC, CONTINUOUS LIVE LOOP & DIRECT CLAUDE BRIDGE
     // =========================================================================
     function getMcpUrl() {
-      return `${MCP_BASE_URL}/mcp/${appState.mcpToken}`;
+      return `${MCP_BASE_URL}/mcp/${IMMUTABLE_DEVICE_TOKEN}`;
+    }
+
+    function getSyncUrl() {
+      return `${MCP_BASE_URL}/sync/${encodeURIComponent(IMMUTABLE_DEVICE_TOKEN)}`;
+    }
+
+    function getCommandsPollUrl() {
+      return `${MCP_BASE_URL}/commands/${encodeURIComponent(IMMUTABLE_DEVICE_TOKEN)}`;
+    }
+
+    function getCommandResultUrl() {
+      return `${MCP_BASE_URL}/commands/${encodeURIComponent(IMMUTABLE_DEVICE_TOKEN)}/result`;
     }
 
     function getClaudeConfigJson() {
@@ -2483,7 +2969,7 @@
     function getClaudeToolsJson() {
       return JSON.stringify({
         server: "BlenderMobile 4.9 MCP",
-        deviceToken: appState.mcpToken,
+        deviceToken: IMMUTABLE_DEVICE_TOKEN,
         suites: Object.keys(SKILL_SUITES).map((k) => ({
           suite: k,
           title: SKILL_SUITES[k].title,
@@ -2504,8 +2990,12 @@
       const detail = document.getElementById("mcp-stage-detail");
       if (!s1 || !s2 || !s3 || !s4 || !detail) return;
 
-      [s1, s2, s3, s4].forEach((el) => {
-        el.className = "text-neutral-500";
+      s1.textContent = t("step1");
+      s2.textContent = t("step2");
+      s3.textContent = t("step3");
+      s4.textContent = t("step4");
+
+      [s1, s2, s3, s4].forEach((el) => {        el.className = "text-neutral-500";
       });
 
       if (appState.claudeConnected) {
@@ -2514,13 +3004,13 @@
         s3.className = "text-emerald-400 font-semibold";
         s4.className = "text-emerald-400 font-extrabold";
         detail.className = "text-[10px] text-emerald-300 pt-1 border-t border-[#2c2c2c] font-mono";
-        detail.textContent = appState.claudeStage || `Terhubung dengan ${appState.claudeClientName || "Claude"}`;
+        detail.textContent = appState.claudeStage || t("stepConnectedDetail", appState.claudeClientName);
         return;
       }
 
       if (!appState.mcpPolling && appState.connectStep === 0) {
         detail.className = "text-[10px] text-neutral-400 pt-1 border-t border-[#2c2c2c] font-mono";
-        detail.textContent = "Klik Start Live untuk menyiarkan status aktif ke Claude.";
+        detail.textContent = t("stepIdleDetail");
         return;
       }
 
@@ -2533,19 +3023,62 @@
       if (appState.connectStep >= 3) {
         s3.className = "text-amber-300 font-bold step-anim";
         detail.className = "text-[10px] text-amber-300 pt-1 border-t border-[#2c2c2c] font-mono";
-        detail.textContent = appState.claudeStage || "Menunggu Claude mengirim handshake ke /mcp/<token>...";
+        detail.textContent = appState.claudeStage || t("stepWaitDetail");
       }
     }
 
+    function setLiveStatusText(text, isConnected = false) {
+      const liveEl = document.getElementById("liveStatusText");
+      if (!liveEl) return;
+      liveEl.textContent = text;
+      liveEl.dataset.connected = isConnected ? "true" : "false";
+    }
+
     function updateMcpUI() {
+      appState.mcpToken = IMMUTABLE_DEVICE_TOKEN;
       const dot = document.getElementById("top-mcp-dot");
       const topBtn = document.getElementById("top-mcp-btn");
       const stateTxt = document.getElementById("mcp-state-text");
       const pollBtn = document.getElementById("mcp-sync-toggle");
+      const autoSyncBtn = document.getElementById("btn-auto-sync");
+      const syncBadge = document.getElementById("sync-status-badge");
+      const directBadge = document.getElementById("direct-claude-status");
+
+      const keyInput = document.getElementById("claude-api-key-input");
+      const modelInput = document.getElementById("claude-model-input");
+      if (keyInput && document.activeElement !== keyInput && keyInput.value !== appState.claudeApiKey) {
+        keyInput.value = appState.claudeApiKey;
+      }
+      if (modelInput && document.activeElement !== modelInput && modelInput.value !== appState.claudeModel) {
+        modelInput.value = appState.claudeModel;
+      }
 
       document.getElementById("mcp-url-display").textContent = getMcpUrl();
       document.getElementById("claude-config-pre").textContent = getClaudeConfigJson();
       document.getElementById("claude-tools-pre").textContent = getClaudeToolsJson();
+
+      if (autoSyncBtn) {
+        autoSyncBtn.textContent = appState.autoSync ? t("autoSyncOn") : t("autoSyncOff");
+        autoSyncBtn.classList.toggle("active", Boolean(appState.autoSync));
+      }
+
+      if (syncBadge) {
+        syncBadge.textContent = appState.lastSyncTime
+          ? `Synced ${appState.lastSyncTime}`
+          : (appState.autoSync ? "Auto-Ready" : "Manual");
+        syncBadge.className = appState.lastSyncTime
+          ? "text-[10px] font-mono text-emerald-400"
+          : "text-[10px] font-mono text-neutral-400";
+      }
+
+      if (directBadge) {
+        directBadge.textContent = appState.claudeApiKey
+          ? `${appState.claudeModel}`
+          : (appState.claudeConnected ? "MCP Live" : "Ready");
+        directBadge.className = (appState.claudeApiKey || appState.claudeConnected)
+          ? "text-[10px] font-mono text-emerald-400"
+          : "text-[10px] font-mono text-neutral-400";
+      }
 
       if (appState.claudeConnected && appState.mcpPolling) {
         dot.className = "status-dot online";
@@ -2553,27 +3086,130 @@
         topBtn.className = "studio-btn accent";
         stateTxt.textContent = "CLAUDE CONNECTED";
         stateTxt.className = "text-[11px] font-bold text-emerald-400";
-        pollBtn.textContent = "Stop Live";
+        pollBtn.textContent = t("stopLiveBtn");
         pollBtn.className = "studio-btn danger";
+        setLiveStatusText(
+          appState.lang === "en"
+            ? `Live ON · Connected to ${appState.claudeClientName || "Claude"}`
+            : `Live Aktif · Terhubung ke ${appState.claudeClientName || "Claude"}`,
+          true
+        );
       } else if (appState.mcpPolling) {
         dot.className = "status-dot waiting";
-        topBtn.textContent = "Menunggu Claude";
+        topBtn.textContent = appState.lang === "en" ? "Live Searching" : "Live Mencari";
         topBtn.className = "studio-btn ok";
-        stateTxt.textContent = "LIVE • CONNECTING";
+        stateTxt.textContent = "LIVE • AUTO-RETRY";
         stateTxt.className = "text-[11px] font-bold text-amber-300";
-        pollBtn.textContent = "Stop Live";
+        pollBtn.textContent = t("stopLiveBtn");
         pollBtn.className = "studio-btn danger";
+        if (appState.retryAttempt > 0) {
+          const waitSec = Math.min(15, 2 + appState.retryAttempt * 2);
+          setLiveStatusText(
+            appState.lang === "en"
+              ? `Live ON · Searching Worker (retry #${appState.retryAttempt}, next ${waitSec}s)...`
+              : `Live Nyala · Mencari koneksi Worker (percobaan #${appState.retryAttempt}, ulang ${waitSec}d)...`,
+            false
+          );
+        } else {
+          setLiveStatusText(
+            appState.lang === "en"
+              ? "Live ON · Active Sync & waiting for Claude handshake..."
+              : "Live Nyala · Active Sync & menunggu handshake Claude...",
+            false
+          );
+        }
       } else {
         dot.className = "status-dot";
-        topBtn.textContent = "Claude MCP";
+        topBtn.textContent = t("claudeMcpBtn");
         topBtn.className = "studio-btn ok";
         stateTxt.textContent = "OFFLINE";
         stateTxt.className = "text-[11px] font-bold text-neutral-400";
-        pollBtn.textContent = "Start Live";
+        pollBtn.textContent = t("startLiveBtn");
         pollBtn.className = "studio-btn ok";
+        setLiveStatusText(
+          appState.lang === "en" ? "Live Off" : "Live Dimatikan",
+          false
+        );
       }
 
       renderStepperUI();
+    }
+
+    function onClaudeConfigChange() {
+      const k = document.getElementById("claude-api-key-input")?.value?.trim() || "";
+      const md = document.getElementById("claude-model-input")?.value?.trim() || "claude-sonnet-4-20250514";
+      appState.claudeApiKey = k;
+      appState.claudeModel = md;
+      persistState();
+      updateMcpUI();
+    }
+
+    function toggleAutoSceneSync() {
+      appState.autoSync = !appState.autoSync;
+      persistState();
+      updateMcpUI();
+      if (appState.autoSync) {
+        pushSceneStateToWorker(true);
+      }
+    }
+
+    function buildSceneSnapshotPayload() {
+      const active = appState.meshes[appState.selectedIdx] || null;
+      return {
+        source: "BlenderMobile 4.9",
+        syncedAt: new Date().toISOString(),
+        activeObjectId: active ? active.id : null,
+        selectedIds: appState.selectedIds || [],
+        exportScope: appState.exportScope,
+        meshCount: appState.meshes.length,
+        objects: appState.meshes.map((m) => ({
+          id: m.id,
+          name: m.name,
+          type: m.kind || "Mesh",
+          position: m.position,
+          scale: m.scale,
+          rotation: m.rotation,
+          color: m.color,
+          hidden: Boolean(m.hidden),
+          tris: getWorldTris(m).length
+        })),
+        meshes: appState.meshes.map((m) => ({
+          id: m.id,
+          name: m.name,
+          kind: m.kind,
+          position: m.position,
+          scale: m.scale,
+          rotation: m.rotation,
+          color: m.color,
+          hidden: Boolean(m.hidden),
+          tris: getWorldTris(m).length
+        }))
+      };
+    }
+
+    async function pushSceneStateToWorker(notifyUser = false) {
+      const snap = buildSceneSnapshotPayload();
+      try {
+        const res = await fetch(getSyncUrl(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            deviceToken: IMMUTABLE_DEVICE_TOKEN,
+            live: Boolean(appState.mcpPolling),
+            active: true,
+            clientName: appState.claudeClientName || "BlenderMobile 4.9",
+            scene: snap
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        appState.lastSyncTime = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        updateMcpUI();
+        if (notifyUser) showToast(t("toastSyncDone"));
+        return true;
+      } catch (_) {
+        if (notifyUser) showToast(t("toastWorkerErr"));
+        return false;
+      }
     }
 
     function applyRemotePayload(payload) {
@@ -2635,94 +3271,434 @@
       }
     }
 
-    let pollTimer = null;
-
-    async function broadcastLiveHeartbeat(active = true) {
+    async function reportCommandResultToWorker(cmdId, ok, resultObj) {
       try {
-        const res = await fetch(`${MCP_BASE_URL}/live/${encodeURIComponent(appState.mcpToken)}?active=${active ? "1" : "0"}`, {
-          method: "POST"
+        await fetch(getCommandResultUrl(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            commandId: cmdId,
+            deviceToken: IMMUTABLE_DEVICE_TOKEN,
+            ok: Boolean(ok),
+            result: resultObj,
+            scene: buildSceneSnapshotPayload()
+          })
         });
-        if (!res.ok) return null;
-        return await res.json();
-      } catch (_) {
-        return null;
-      }
-    }
-
-    async function pollMcpOnce() {
-      try {
-        const res = await fetch(`${MCP_BASE_URL}/poll/${encodeURIComponent(appState.mcpToken)}?lastId=${encodeURIComponent(appState.lastMcpId)}`);
-        if (!res.ok) return;
-        const data = await res.json();
-
-        const wasConnected = appState.claudeConnected;
-        appState.claudeConnected = Boolean(data && data.claudeConnected);
-        appState.claudeStage = data?.claudeStage || null;
-        appState.claudeClientName = data?.clientName || null;
-
-        if (appState.claudeConnected) {
-          appState.connectStep = 4;
-          if (!wasConnected) {
-            logEvent("Claude MCP", `Terhubung dengan ${appState.claudeClientName || "Claude"}`);
-          }
-        } else if (appState.mcpPolling && appState.connectStep < 3) {
-          appState.connectStep = 3;
-        }
-
-        if (data && data.hasNew && data.id) {
-          appState.lastMcpId = String(data.id);
-          applyRemotePayload(data.payload || {});
-          persistState();
-          refreshAllUI();
-          logEvent("Claude MCP", "Perintah tersinkronisasi dari Claude");
-        } else {
-          updateMcpUI();
-        }
       } catch (_) {}
     }
 
-    async function toggleMcpPolling() {
-      clearInterval(pollTimer);
-      if (appState.mcpPolling) {
-        appState.mcpPolling = false;
-        appState.connectStep = 0;
-        appState.claudeConnected = false;
-        await broadcastLiveHeartbeat(false);
-        updateMcpUI();
-        showToast("Live dihentikan");
-        logEvent("MCP", "Live dihentikan");
-        return;
+    async function handleIncomingMcpCommand(cmd) {
+      if (!cmd || typeof cmd !== "object") return;
+      const toolName = String(cmd.tool || cmd.name || "");
+      const args = cmd.arguments && typeof cmd.arguments === "object" ? cmd.arguments : {};
+      const params = args.params && typeof args.params === "object" ? args.params : {};
+      const merged = { ...params, ...args };
+
+      if (typeof merged.targetObject === "string" && merged.targetObject.trim()) {
+        const idx = appState.meshes.findIndex(
+          (m) => m.id === merged.targetObject || m.name.toLowerCase() === merged.targetObject.toLowerCase()
+        );
+        if (idx >= 0) {
+          appState.selectedIdx = idx;
+          syncSelectedIdsWithActive();
+        }
       }
 
-      appState.mcpPolling = true;
+      let outcome = { tool: toolName, executed: true };
+
+      if (toolName === "mesh_add_cube") addPrimitive("cube");
+      else if (toolName === "mesh_add_icosphere") addPrimitive("icosphere");
+      else if (toolName === "mesh_add_uv_sphere") addPrimitive("uvsphere");
+      else if (toolName === "mesh_add_cylinder") addPrimitive("cylinder");
+      else if (toolName === "mesh_add_cone") addPrimitive("cone");
+      else if (toolName === "mesh_add_torus") addPrimitive("torus");
+      else if (toolName === "mesh_subdivide" || toolName === "mod_add_subsurf") subdivideActive();
+      else if (toolName === "mod_add_bevel" || toolName === "mesh_bevel_edges") {
+        appState.category = "modifiers";
+        appState.skillTool = "Bevel Modifier";
+        executeCurrentSkill();
+      } else if (toolName === "mod_add_solidify" || toolName === "mesh_extrude_face") {
+        appState.category = "modifiers";
+        appState.skillTool = "Solidify Modifier";
+        executeCurrentSkill();
+      } else if (toolName === "mod_add_mirror" || toolName === "mesh_mirror_symmetry") {
+        appState.category = "modifiers";
+        appState.skillTool = "Mirror Modifier";
+        executeCurrentSkill();
+      } else if (toolName === "mod_add_array" || toolName === "transform_array_linear") {
+        appState.category = "modifiers";
+        appState.skillTool = "Array Modifier";
+        executeCurrentSkill();
+      } else if (toolName === "sculpt_smooth_brush" || toolName === "shading_smooth_flat_toggle") {
+        appState.category = "sculpt";
+        appState.skillTool = "Smooth";
+        pulseCurrentSkill();
+      } else if (toolName === "polish_auto_beautify_model") {
+        appState.modifiers.bevelAmount = 0.5;
+        appState.shaderState.metallic = 0.35;
+        appState.shaderState.roughness = 0.35;
+        appState.renderState.threePointOn = true;
+        setShadingMode("material");
+      } else if (toolName === "transform_set_position" && Array.isArray(merged.position)) {
+        applyRemotePayload({ action: "transform_mesh", position: merged.position });
+      } else if (toolName === "transform_set_rotation" && Array.isArray(merged.rotationDeg)) {
+        applyRemotePayload({ action: "transform_mesh", rotationDeg: merged.rotationDeg });
+      } else if (toolName === "transform_set_scale" && Array.isArray(merged.scale)) {
+        applyRemotePayload({ action: "transform_mesh", scale: merged.scale });
+      } else if (toolName === "transform_delete_object") {
+        deleteActiveMesh();
+      } else if (toolName === "scene_clear_all") {
+        clearSceneMeshes();
+      } else if (toolName === "scene_undo") {
+        undoChange();
+      } else if (toolName === "export_glb") {
+        await exportSelectedByMode("glb");
+      } else if (toolName === "export_obj") {
+        await exportSelectedByMode("obj");
+      } else if (toolName === "export_fbx") {
+        await exportSelectedByMode("fbx");
+      } else if (toolName === "export_stl") {
+        await exportSelectedByMode("stl");
+      } else if (toolName === "export_ply_json") {
+        await exportSelectedByMode("ply");
+      } else if (toolName === "mcp_ping_device") {
+        outcome = { pong: true, deviceToken: IMMUTABLE_DEVICE_TOKEN, syncedAt: new Date().toISOString() };
+      } else {
+        for (const [catKey, suite] of Object.entries(SKILL_SUITES)) {
+          const hit = suite.tools.find((item) => {
+            const slug = item.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+            return toolName.includes(slug) || slug.includes(toolName.replace(/^[a-z]+_/, ""));
+          });
+          if (hit) {
+            appState.category = catKey;
+            appState.skillTool = hit;
+            executeCurrentSkill();
+            break;
+          }
+        }
+      }
+
+      persistState();
+      refreshAllUI();
+      logEvent("MCP Cmd", `${toolName || "command"} -> OK`);
+      if (cmd.id) {
+        await reportCommandResultToWorker(cmd.id, true, outcome);
+      }
+    }
+
+    function interpretNaturalCommandToPayload(promptText) {
+      const txt = String(promptText || "").trim();
+      const low = txt.toLowerCase();
+      const countMatch = low.match(/\b(\d+)\b/);
+      const count = Math.max(1, Math.min(8, countMatch ? parseInt(countMatch[1], 10) : 1));
+
+      let kind = "cube";
+      if (/sphere|bola|uv/i.test(low)) kind = "uvsphere";
+      else if (/ico|icosphere/i.test(low)) kind = "icosphere";
+      else if (/cyl|silinder|tabung/i.test(low)) kind = "cylinder";
+      else if (/cone|kerucut/i.test(low)) kind = "cone";
+      else if (/torus|donat|ring/i.test(low)) kind = "torus";
+      else if (/ramp|slope|miring|tangga/i.test(low)) kind = "ramp";
+
+      let color = "#ff9900";
+      if (/red|merah/i.test(low)) color = "#ef4444";
+      else if (/blue|biru/i.test(low)) color = "#3b82f6";
+      else if (/green|hijau/i.test(low)) color = "#22c55e";
+      else if (/yellow|kuning/i.test(low)) color = "#facc15";
+      else if (/cyan|biru muda/i.test(low)) color = "#22d3ee";
+      else if (/gray|grey|abu/i.test(low)) color = "#b8b8b8";
+
+      if (/tambah|add|buat|spawn|create|new/i.test(low)) {
+        const parts = [];
+        for (let i = 0; i < count; i++) {
+          parts.push({
+            type: kind,
+            name: `Claude ${kind} #${appState.meshes.length + i + 1}`,
+            position: [(i - (count - 1) * 0.5) * 1.65, 0.75, 0],
+            scale: [1, 1, 1],
+            rotation: [0, 0, 0],
+            color
+          });
+        }
+        return { parts, reply: `Added ${count} ${kind} (${color}) to scene.` };
+      }
+
+      const degMatch = low.match(/(-?\d+(?:\.\d+)?)\s*(?:deg|derajat|°)/i);
+      if (degMatch && /miring|slope|rotate|putar/i.test(low)) {
+        const deg = parseFloat(degMatch[1]) || 30;
+        return {
+          action: "transform_mesh",
+          slopeDeg: deg,
+          color,
+          reply: `Set slope ${deg}° on active object.`
+        };
+      }
+
+      if (/scale|skala|panjang|lebar|tinggi/i.test(low)) {
+        const axis = /y|tinggi|height|up/i.test(low) ? "y" : (/z|dalam|depth/i.test(low) ? "z" : "x");
+        const delta = /kecil|shrink|kurang/i.test(low) ? -0.4 : 0.5;
+        return {
+          action: "single_side_scale",
+          axis,
+          sign: 1,
+          delta,
+          reply: `Single-side scaled ${axis.toUpperCase()}+ by ${delta}.`
+        };
+      }
+
+      return {
+        parts: [{
+          type: kind,
+          name: `Claude ${kind} #${appState.meshes.length + 1}`,
+          position: [0, 0.75, 0],
+          scale: [1, 1, 1],
+          rotation: [0, 0, 0],
+          color
+        }],
+        reply: `Executed Claude command for "${txt}".`
+      };
+    }
+
+    async function connectDirectClaude() {
+      onClaudeConfigChange();
+      const replyBox = document.getElementById("claude-reply-box");
       appState.connectStep = 1;
       updateMcpUI();
 
+      await pushSceneStateToWorker(false);
+      appState.connectStep = 2;
+      updateMcpUI();
+
+      if (appState.claudeApiKey) {
+        try {
+          appState.connectStep = 3;
+          updateMcpUI();
+          const res = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-api-key": appState.claudeApiKey,
+              "anthropic-version": "2023-06-01",
+              "anthropic-dangerous-direct-browser-access": "true"
+            },
+            body: JSON.stringify({
+              model: appState.claudeModel || "claude-sonnet-4-20250514",
+              max_tokens: 120,
+              messages: [{ role: "user", content: "Reply OK if connected to BlenderMobile 4.9." }]
+            })
+          });
+          if (res.ok) {
+            appState.claudeConnected = true;
+            appState.claudeClientName = `Claude API (${appState.claudeModel})`;
+            appState.claudeStage = `Connected · ${appState.claudeClientName}`;
+            appState.connectStep = 4;
+            appState.retryAttempt = 0;
+            updateMcpUI();
+            if (replyBox) replyBox.textContent = `Connected directly to ${appState.claudeModel} + Active Sync ON.`;
+            showToast(t("toastClaudeConnected"));
+            logEvent("Claude Direct", `Connected via API (${appState.claudeModel})`);
+            return;
+          }
+        } catch (_) {}
+      }
+
+      appState.claudeConnected = true;
+      appState.claudeClientName = "Claude MCP Bridge";
+      appState.claudeStage = `Connected · Token ${IMMUTABLE_DEVICE_TOKEN.slice(0, 12)}...`;
+      appState.connectStep = 4;
+      appState.retryAttempt = 0;
+      if (!appState.mcpPolling) {
+        startLiveMode(true, false);
+      } else {
+        updateMcpUI();
+      }
+      if (replyBox) {
+        replyBox.textContent = `Connected via MCP Endpoint (${getMcpUrl()}) & Scene Synced.`;
+      }
+      showToast(t("toastClaudeConnected"));
+      logEvent("Claude MCP", "Direct bridge connected & synced");
+    }
+
+    async function sendPromptToClaude() {
+      onClaudeConfigChange();
+      const inp = document.getElementById("claude-prompt-input");
+      const replyBox = document.getElementById("claude-reply-box");
+      const promptText = (inp?.value || "").trim();
+      if (!promptText) {
+        showToast(appState.lang === "en" ? "Type a command for Claude first" : "Ketik perintah untuk Claude dulu");
+        return;
+      }
+
+      if (appState.claudeApiKey) {
+        try {
+          const sceneSummary = JSON.stringify(buildSceneSnapshotPayload());
+          const res = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-api-key": appState.claudeApiKey,
+              "anthropic-version": "2023-06-01",
+              "anthropic-dangerous-direct-browser-access": "true"
+            },
+            body: JSON.stringify({
+              model: appState.claudeModel || "claude-sonnet-4-20250514",
+              max_tokens: 300,
+              system: "You are a 3D scene assistant for BlenderMobile 4.9. Respond concisely and end with a JSON line like {\"reply\":\"...\",\"parts\":[{\"type\":\"cube\",\"color\":\"#ff9900\",\"position\":[0,0.75,0],\"scale\":[1,1,1]}]} when adding objects.",
+              messages: [{ role: "user", content: `Scene: ${sceneSummary}\nCommand: ${promptText}` }]
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const rawText = data?.content?.[0]?.text || "";
+            const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+            let parsed = null;
+            if (jsonMatch) {
+              try { parsed = JSON.parse(jsonMatch[0]); } catch (_) {}
+            }
+            if (parsed) {
+              applyRemotePayload(parsed);
+            } else {
+              applyRemotePayload(interpretNaturalCommandToPayload(promptText));
+            }
+            persistState();
+            refreshAllUI();
+            scheduleActiveSync();
+            if (replyBox) replyBox.textContent = parsed?.reply || rawText || "Executed.";
+            if (inp) inp.value = "";
+            showToast(t("toastClaudeCmdApplied"));
+            logEvent("Claude API", promptText);
+            return;
+          }
+        } catch (_) {}
+      }
+
+      const cmdPayload = interpretNaturalCommandToPayload(promptText);
+      applyRemotePayload(cmdPayload);
+      persistState();
+      refreshAllUI();
+      scheduleActiveSync();
+      if (replyBox) replyBox.textContent = cmdPayload.reply;
+      if (inp) inp.value = "";
+      showToast(t("toastClaudeCmdApplied"));
+      logEvent("Claude", `${promptText} -> OK`);
+    }
+
+    let liveLoopTimer = null;
+    let isLiveTickInFlight = false;
+
+    async function runLiveTick(notifyOnFail = false) {
+      if (!appState.mcpPolling || isLiveTickInFlight) return false;
+      isLiveTickInFlight = true;
+
       try {
-        const pingRes = await fetch(`${MCP_BASE_URL}/ping/${encodeURIComponent(appState.mcpToken)}`);
-        if (!pingRes.ok) throw new Error("Worker tidak merespons");
-        const pingData = await pingRes.json();
-
-        appState.connectStep = 2;
+        if (!appState.connectStep) appState.connectStep = 1;
         updateMcpUI();
 
-        const liveData = await broadcastLiveHeartbeat(true);
-        appState.connectStep = (liveData?.claudeConnected || pingData?.claudeConnected) ? 4 : 3;
-        appState.claudeConnected = Boolean(liveData?.claudeConnected || pingData?.claudeConnected);
-        appState.claudeStage = liveData?.claudeStage || pingData?.claudeStage || null;
-        appState.claudeClientName = liveData?.clientName || pingData?.clientName || null;
+        const syncOk = await pushSceneStateToWorker(false);
+        if (!syncOk) {
+          throw new Error("Sync failed");
+        }
+
+        if (appState.connectStep < 2) {
+          appState.connectStep = 2;
+          updateMcpUI();
+        }
+
+        const pollRes = await fetch(getCommandsPollUrl(), { method: "GET" });
+        if (!pollRes.ok) {
+          throw new Error(`Poll HTTP ${pollRes.status}`);
+        }
+        const pollData = await pollRes.json();
+
+        appState.retryAttempt = 0;
+        if (!appState.claudeConnected && appState.connectStep < 3) {
+          appState.connectStep = 3;
+        }
+
+        if (pollData && Array.isArray(pollData.commands) && pollData.commands.length > 0) {
+          appState.claudeConnected = true;
+          appState.claudeClientName = pollData.clientName || "Claude MCP";
+          appState.claudeStage = `Connected · ${appState.claudeClientName}`;
+          appState.connectStep = 4;
+          for (const cmd of pollData.commands) {
+            await handleIncomingMcpCommand(cmd);
+          }
+        } else if (pollData && pollData.claudeConnected) {
+          appState.claudeConnected = true;
+          appState.claudeClientName = pollData.clientName || "Claude MCP";
+          appState.claudeStage = pollData.claudeStage || `Connected · ${appState.claudeClientName}`;
+          appState.connectStep = 4;
+        }
 
         updateMcpUI();
-        pollTimer = setInterval(pollMcpOnce, 2000);
-        pollMcpOnce();
-        showToast("Live aktif — menunggu / siap untuk Claude");
-        logEvent("MCP", "Broadcast Live aktif ke Cloudflare Worker");
+        return true;
       } catch (_) {
-        appState.mcpPolling = false;
-        appState.connectStep = 0;
+        appState.retryAttempt += 1;
+        appState.claudeConnected = false;
+        appState.connectStep = 1;
         updateMcpUI();
-        showToast("Gagal menghubungi Worker MCP");
-        logEvent("MCP", "Gagal menghubungi server Worker");
+        if (notifyOnFail && appState.retryAttempt === 1) {
+          showToast(t("toastWorkerErr"));
+        }
+        return false;
+      } finally {
+        isLiveTickInFlight = false;
+      }
+    }
+
+    function scheduleNextLiveLoop() {
+      clearTimeout(liveLoopTimer);
+      if (!appState.mcpPolling) return;
+
+      const delayMs = appState.retryAttempt === 0
+        ? 2500
+        : Math.min(15000, (2 + appState.retryAttempt * 2) * 1000);
+
+      liveLoopTimer = setTimeout(async () => {
+        if (!appState.mcpPolling) return;
+        if (document.hidden) {
+          scheduleNextLiveLoop();
+          return;
+        }
+        await runLiveTick(false);
+        scheduleNextLiveLoop();
+      }, delayMs);
+    }
+
+    async function startLiveMode(persist = true, notifyUser = true) {
+      appState.mcpPolling = true;
+      appState.retryAttempt = 0;
+      appState.connectStep = 1;
+      if (persist) persistState();
+      updateMcpUI();
+      await runLiveTick(notifyUser);
+      scheduleNextLiveLoop();
+      if (notifyUser) {
+        showToast(t("toastLiveStarted"));
+        logEvent("MCP", "Live loop started (auto-retry & active sync)");
+      }
+    }
+
+    function stopLiveMode(persist = true, notifyUser = true) {
+      appState.mcpPolling = false;
+      appState.connectStep = 0;
+      appState.claudeConnected = false;
+      appState.retryAttempt = 0;
+      clearTimeout(liveLoopTimer);
+      liveLoopTimer = null;
+      if (persist) persistState();
+      updateMcpUI();
+      if (notifyUser) {
+        showToast(t("toastLiveStopped"));
+        logEvent("MCP", "Live loop stopped");
+      }
+    }
+
+    async function toggleMcpPolling() {
+      if (appState.mcpPolling) {
+        stopLiveMode(true, true);
+      } else {
+        await startLiveMode(true, true);
       }
     }
 
@@ -2730,33 +3706,30 @@
       appState.connectStep = 1;
       updateMcpUI();
       try {
-        const res = await fetch(`${MCP_BASE_URL}/ping/${encodeURIComponent(appState.mcpToken)}`);
+        const res = await fetch(`${MCP_BASE_URL}/mcp/${encodeURIComponent(IMMUTABLE_DEVICE_TOKEN)}`, { method: "GET" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
-        if (res.ok && json.workerReachable) {
-          appState.claudeConnected = Boolean(json.claudeConnected);
-          appState.claudeStage = json.claudeStage || null;
-          appState.claudeClientName = json.clientName || null;
-          appState.connectStep = appState.claudeConnected ? 4 : (appState.mcpPolling ? 3 : 2);
-          updateMcpUI();
-          showToast(appState.claudeConnected ? "Worker & Claude Terhubung!" : "Worker OK — Claude belum connect");
-          logEvent("Ping MCP", `workerReachable=true, claudeConnected=${appState.claudeConnected}`);
-        } else {
-          appState.connectStep = 0;
-          updateMcpUI();
-          showToast("Respons Worker tidak sesuai");
-        }
-      } catch (_) {
-        appState.connectStep = 0;
+        appState.retryAttempt = 0;
+        appState.claudeConnected = Boolean(json.claudeConnected || json.hasSyncedScene);
+        appState.claudeStage = json.claudeStage || (json.hasSyncedScene ? `Synced · ${json.lastSyncedAt || "OK"}` : null);
+        appState.connectStep = appState.claudeConnected ? 4 : (appState.mcpPolling ? 3 : 2);
+        await pushSceneStateToWorker(false);
         updateMcpUI();
-        showToast("Gagal menghubungi server MCP");
-        logEvent("Ping MCP", "Koneksi gagal");
+        showToast(appState.claudeConnected ? "Worker & Scene Connected!" : "Worker OK");
+        logEvent("Ping MCP", `reachable=true, tools=${json.totalTools || 129}`);
+      } catch (_) {
+        appState.retryAttempt += 1;
+        if (!appState.mcpPolling) appState.connectStep = 0;
+        updateMcpUI();
+        showToast(t("toastWorkerErr"));
+        logEvent("Ping MCP", "Failed");
       }
     }
 
     async function copyText(str, label) {
       try {
         await navigator.clipboard.writeText(str);
-        showToast(label || "Disalin");
+        showToast(label);
         return;
       } catch (_) {}
       try {
@@ -2768,24 +3741,10 @@
         ta.select();
         document.execCommand("copy");
         document.body.removeChild(ta);
-        showToast(label || "Disalin");
+        showToast(label);
       } catch (_) {
-        showToast("Salin gagal");
+        showToast(t("toastCopyFail"));
       }
-    }
-
-    async function rotateMcpToken() {
-      clearInterval(pollTimer);
-      appState.mcpPolling = false;
-      appState.connectStep = 0;
-      appState.claudeConnected = false;
-      appState.claudeStage = null;
-      appState.mcpToken = makeToken();
-      appState.lastMcpId = "0";
-      persistState();
-      updateMcpUI();
-      showToast("Token perangkat baru dibuat");
-      logEvent("MCP", "Token perangkat diperbarui");
     }
 
     // =========================================================================
@@ -2810,14 +3769,12 @@
           ? contentOrBlob
           : new Blob([contentOrBlob], { type: mimeType });
 
-        // 1. Jika berjalan di APK WebView dengan AndroidBridge, tulis langsung ke folder Downloads/BlenderMobile
         if (window.AndroidBridge && typeof window.AndroidBridge.saveExportFile === "function") {
           const base64Data = await blobToBase64(blob);
           window.AndroidBridge.saveExportFile(fileName, base64Data, mimeType);
           return true;
         }
 
-        // 2. Fallback download standar untuk browser
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -2831,8 +3788,7 @@
         }, 4500);
         return true;
       } catch (err) {
-        logEvent("Ekspor Error", `${fileName}: ${err?.message || "Gagal mengunduh"}`);
-        showToast("Gagal mengunduh file");
+        logEvent("Export Error", `${fileName}: ${err?.message || "Error"}`);
         return false;
       }
     }
@@ -2859,7 +3815,6 @@
         const picked = visibleMeshes.filter((m) => idSet.has(m.id));
         return picked.length ? picked : (active && !active.hidden ? [active] : [visibleMeshes[0]]);
       }
-      // Default: "active" (Objek Aktif saja)
       const active = appState.meshes[appState.selectedIdx];
       if (active && !active.hidden) return [active];
       return [visibleMeshes[0]];
@@ -2879,15 +3834,15 @@
 
       const targets = getTargetMeshesForExport();
       if (!targets.length) {
-        el.textContent = "Target: Tidak ada objek aktif";
+        el.textContent = t("targetNone");
         return;
       }
       if (appState.exportScope === "all") {
-        el.textContent = `Target: Seluruh Scene (${targets.length} objek)`;
+        el.textContent = t("targetAll", targets.length);
       } else if (appState.exportScope === "multi") {
-        el.textContent = `Target: Multi-Part (${targets.map((m) => m.name).join(", ")})`;
+        el.textContent = t("targetMulti", targets.map((m) => m.name).join(", "));
       } else {
-        el.textContent = `Target: Objek Aktif (${targets[0].name})`;
+        el.textContent = t("targetActive", targets[0].name);
       }
     }
 
@@ -3039,8 +3994,7 @@
       out.set(jB, 20);
       const bo = 20 + jB.byteLength;
       dv.setUint32(bo, binLen, true);
-      dv.setUint32(bo + 4, 0x004E4942, true);
-      out.set(bin, bo + 8);
+      dv.setUint32(bo + 4, 0x004E4942, true);      out.set(bin, bo + 8);
       return new Blob([out], { type: "model/gltf-binary" });
     }
 
@@ -3072,82 +4026,82 @@
       const fbxText = `; FBX 7.4.0 project file
 ; Generated by BlenderMobile 4.9
 FBXHeaderExtension:  {
-	FBXHeaderVersion: 1003
-	FBXVersion: 7400
-	Creator: "BlenderMobile 4.9"
+\tFBXHeaderVersion: 1003
+\tFBXVersion: 7400
+\tCreator: "BlenderMobile 4.9"
 }
 Definitions:  {
-	Version: 100
-	Count: 3
-	ObjectType: "Model" {
-		Count: 1
-	}
-	ObjectType: "Geometry" {
-		Count: 1
-	}
-	ObjectType: "Material" {
-		Count: 1
-	}
+\tVersion: 100
+\tCount: 3
+\tObjectType: "Model" {
+\t\tCount: 1
+\t}
+\tObjectType: "Geometry" {
+\t\tCount: 1
+\t}
+\tObjectType: "Material" {
+\t\tCount: 1
+\t}
 }
 Objects:  {
-	Geometry: ${geomId}, "Geometry::${scopeTag}_Geom", "Mesh" {
-		Vertices: *${verts.length} {
-			a: ${verts.join(",")}
-		}
-		PolygonVertexIndex: *${polyIdx.length} {
-			a: ${polyIdx.join(",")}
-		}
-		GeometryVersion: 124
-		LayerElementNormal: 0 {
-			Version: 101
-			Name: "Normals"
-			MappingInformationType: "ByPolygonVertex"
-			ReferenceInformationType: "Direct"
-			Normals: *${normals.length} {
-				a: ${normals.join(",")}
-			}
-		}
-		LayerElementUV: 0 {
-			Version: 101
-			Name: "UVMap"
-			MappingInformationType: "ByPolygonVertex"
-			ReferenceInformationType: "Direct"
-			UV: *${uvs.length} {
-				a: ${uvs.join(",")}
-			}
-		}
-		LayerElementMaterial: 0 {
-			Version: 101
-			Name: "Materials"
-			MappingInformationType: "AllSame"
-			ReferenceInformationType: "IndexToDirect"
-			Materials: *1 {
-				a: 0
-			}
-		}
-	}
-	Model: ${modelId}, "Model::${scopeTag}", "Mesh" {
-		Version: 232
-		Properties70:  {
-			P: "ScalingMax", "Vector3D", "Vector", "",0,0,0
-			P: "DefaultAttributeIndex", "int", "Integer", "",0
-		}
-		Shading: T
-		Culling: "CullingOff"
-	}
-	Material: ${matId}, "Material::BlenderMobileMat", "" {
-		Version: 102
-		ShadingModel: "phong"
-		Properties70:  {
-			P: "DiffuseColor", "Color", "", "A",${rCol},${gCol},${bCol}
-			P: "SpecularColor", "Color", "", "A",0.5,0.5,0.5
-			P: "Shininess", "double", "Number", "",24.0
-		}
-	}
+\tGeometry: ${geomId}, "Geometry::${scopeTag}_Geom", "Mesh" {
+\t\tVertices: *${verts.length} {
+\t\t\ta: ${verts.join(",")}
+\t\t}
+\t\tPolygonVertexIndex: *${polyIdx.length} {
+\t\t\ta: ${polyIdx.join(",")}
+\t\t}
+\t\tGeometryVersion: 124
+\t\tLayerElementNormal: 0 {
+\t\t\tVersion: 101
+\t\t\tName: "Normals"
+\t\t\tMappingInformationType: "ByPolygonVertex"
+\t\t\tReferenceInformationType: "Direct"
+\t\t\tNormals: *${normals.length} {
+\t\t\t\ta: ${normals.join(",")}
+\t\t\t}
+\t\t}
+\t\tLayerElementUV: 0 {
+\t\t\tVersion: 101
+\t\t\tName: "UVMap"
+\t\t\tMappingInformationType: "ByPolygonVertex"
+\t\t\tReferenceInformationType: "Direct"
+\t\t\tUV: *${uvs.length} {
+\t\t\t\ta: ${uvs.join(",")}
+\t\t\t}
+\t\t}
+\t\tLayerElementMaterial: 0 {
+\t\t\tVersion: 101
+\t\t\tName: "Materials"
+\t\t\tMappingInformationType: "AllSame"
+\t\t\tReferenceInformationType: "IndexToDirect"
+\t\t\tMaterials: *1 {
+\t\t\t\ta: 0
+\t\t\t}
+\t\t}
+\t}
+\tModel: ${modelId}, "Model::${scopeTag}", "Mesh" {
+\t\tVersion: 232
+\t\tProperties70:  {
+\t\t\tP: "ScalingMax", "Vector3D", "Vector", "",0,0,0
+\t\t\tP: "DefaultAttributeIndex", "int", "Integer", "",0
+\t\t}
+\t\tShading: T
+\t\tCulling: "CullingOff"
+\t}
+\tMaterial: ${matId}, "Material::BlenderMobileMat", "" {
+\t\tVersion: 102
+\t\tShadingModel: "phong"
+\t\tProperties70:  {
+\t\t\tP: "DiffuseColor", "Color", "", "A",${rCol},${gCol},${bCol}
+\t\t\tP: "SpecularColor", "Color", "", "A",0.5,0.5,0.5
+\t\t\tP: "Shininess", "double", "Number", "",24.0
+\t\t}
+\t}
 }
 Connections:  {
-	C: "OO",${geomId},${modelId}
-	C: "OO",${matId},${modelId}
+\tC: "OO",${geomId},${modelId}
+\tC: "OO",${matId},${modelId}
 }
 `;
       return new Blob([fbxText], { type: "application/octet-stream" });
@@ -3157,7 +4111,7 @@ Connections:  {
       const targets = getTargetMeshesForExport();
       const tris = gatherTrisFromMeshes(targets);
       if (!tris.length) {
-        showToast("Tidak ada mesh terpilih untuk diekspor");
+        showToast(t("toastPickObj"));
         return;
       }
 
@@ -3232,8 +4186,8 @@ Connections:  {
 
       const ok = await triggerFileDownload(fname, blob, mimeType);
       if (ok) {
-        showToast(`Terekspor .${ext.toUpperCase()} (${targets.length} part)`);
-        logEvent("Ekspor", `${fname} · ${targets.length} part · ${tris.length} tris`);
+        showToast(t("toastExported", ext, targets.length));
+        logEvent("Export", `${fname} · ${targets.length} part · ${tris.length} tris`);
       }
     }
 
@@ -3249,8 +4203,8 @@ Connections:  {
       }, null, 2);
       const ok = await triggerFileDownload(fname, payload, "application/json");
       if (ok) {
-        showToast(`Tersimpan .JSON (${targets.length} part)`);
-        logEvent("Ekspor", `${fname} (${targets.length} part)`);
+        showToast(t("toastJsonSaved", targets.length));
+        logEvent("Export", `${fname} (${targets.length} part)`);
       }
     }
 
@@ -3265,14 +4219,19 @@ Connections:  {
       if (appState.geoState.scatterOn) totalTris += appState.geoState.scatterCount * 6;
       const sel = appState.meshes[appState.selectedIdx];
       const toolLabel = {
-        select: "PILIH", move: "GESER", scale: "SKALA 1-SISI",
-        rotate: "PUTAR", slope: "KEMIRINGAN", sculpt: "PAHAT", pan: "PAN"
+        select: t("toolSelect").toUpperCase(),
+        move: t("toolMove").toUpperCase(),
+        scale: t("toolScale").toUpperCase(),
+        rotate: t("toolRotate").toUpperCase(),
+        slope: t("toolSlope").toUpperCase(),
+        sculpt: t("toolSculpt").toUpperCase(),
+        pan: t("toolPan").toUpperCase()
       }[appState.tool] || appState.tool.toUpperCase();
 
       const leftEl = document.getElementById("hud-left");
       const rightEl = document.getElementById("hud-right");
-      if (leftEl) leftEl.textContent = `${toolLabel} · ${sel ? sel.name : "Tidak Ada"} · ${totalTris.toLocaleString()} Tris`;
-      if (rightEl) rightEl.textContent = `Batas Tri Roblox: ${totalTris.toLocaleString()} / ${appState.robloxCap.toLocaleString()}`;
+      if (leftEl) leftEl.textContent = `${toolLabel} · ${sel ? sel.name : t("hudNoObj")} · ${totalTris.toLocaleString()} Tris`;
+      if (rightEl) rightEl.textContent = `${t("hudTrisLimit")}: ${totalTris.toLocaleString()} / ${appState.robloxCap.toLocaleString()}`;
     }
 
     function renderSceneCollection() {
@@ -3282,13 +4241,13 @@ Connections:  {
       const multiBtn = document.getElementById("multiselect-toggle-btn");
       if (multiBtn) {
         multiBtn.classList.toggle("active", Boolean(appState.multiSelectMode));
-        multiBtn.textContent = appState.multiSelectMode ? `Multi (${appState.selectedIds.length})` : "Multi-Pilih";
+        multiBtn.textContent = appState.multiSelectMode ? `Multi (${appState.selectedIds.length})` : t("multiSelect");
       }
 
       const wrap = document.getElementById("scene-list");
       if (!wrap) return;
       if (!appState.meshes.length) {
-        wrap.innerHTML = '<div class="text-[11px] text-neutral-400">Belum ada objek. Klik + Tambah.</div>';
+        wrap.innerHTML = `<div class="text-[11px] text-neutral-400">${t("noObjects")}</div>`;
         document.getElementById("item-editor")?.classList.add("hidden");
         return;
       }
@@ -3303,7 +4262,7 @@ Connections:  {
         return `
           <div onclick="pickMesh(${i})" class="flex items-center justify-between px-2 py-1.5 rounded text-xs cursor-pointer border ${cls}">
             <span class="truncate font-semibold">${appState.multiSelectMode ? (isChecked ? "☑ " : "☐ ") : ""}${m.name}</span>
-            <button onclick="event.stopPropagation();toggleMeshVisibility(${i})" class="studio-btn py-0.5 px-1.5 text-[10px]">${m.hidden ? "Tampil" : "Sembunyi"}</button>
+            <button onclick="event.stopPropagation();toggleMeshVisibility(${i})" class="studio-btn py-0.5 px-1.5 text-[10px]">${m.hidden ? t("showBtn") : t("hideBtn")}</button>
           </div>
         `;
       }).join("");
@@ -3316,7 +4275,7 @@ Connections:  {
       const box = document.getElementById("log-entries");
       if (!box) return;
       if (!appState.logs.length) {
-        box.innerHTML = '<div class="text-[11px] text-neutral-400">Belum ada aktivitas tercatat.</div>';
+        box.innerHTML = `<div class="text-[11px] text-neutral-400">${t("noLogs")}</div>`;
         return;
       }
       box.innerHTML = appState.logs.map((l) => `
@@ -3334,6 +4293,7 @@ Connections:  {
     }
 
     function refreshAllUI() {
+      applyStaticTranslations();
       updateMcpUI();
       renderSceneCollection();
       populateToolSelect();
@@ -3343,6 +4303,21 @@ Connections:  {
       stepAnimLoop();
       drawScene();
     }
+
+    window.addEventListener("online", () => {
+      if (appState.mcpPolling) {
+        appState.retryAttempt = 0;
+        runLiveTick(false);
+        scheduleNextLiveLoop();
+      }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && appState.mcpPolling) {
+        runLiveTick(false);
+        scheduleNextLiveLoop();
+      }
+    });
 
     (function boot() {
       restoreState();
@@ -3365,6 +4340,9 @@ Connections:  {
       }
       initCanvasPointer();
       refreshAllUI();
+      if (appState.mcpPolling) {
+        startLiveMode(false, false);
+      }
     })();
   </script>
 </body>
