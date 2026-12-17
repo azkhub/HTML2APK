@@ -1,4 +1,4 @@
-name: Build MobileBlender APK
+name: Build RoBlender APK
 
 on:
   workflow_dispatch:
@@ -8,6 +8,7 @@ on:
       - 'MainActivity.kt'
       - 'Mobile_Blender_Ready_For_GitHub.zip'
       - 'MobileBlender_Icon_Overlay.zip'
+      - 'roblender_icon.jpg'
       - '.github/workflows/Build-apk.yml'
 
 permissions:
@@ -27,14 +28,17 @@ jobs:
           mkdir -p app/src/main/java/com/azk/webapp
           cp MainActivity.kt app/src/main/java/com/azk/webapp/MainActivity.kt
 
-      - name: Use latest root HTML
+      - name: Use latest HTML
         run: |
           mkdir -p app/src/main/assets
           cp index.html app/src/main/assets/index.html
 
-      - name: Apply MobileBlender icon and name
+      - name: Apply RoBlender app name and icon
         run: |
           unzip -o MobileBlender_Icon_Overlay.zip -d .
+          mkdir -p app/src/main/res/mipmap-hdpi
+          cp roblender_icon.jpg app/src/main/res/mipmap-hdpi/roblender_icon.jpg
+          cp roblender_icon.jpg app/src/main/res/mipmap-hdpi/roblender_icon_round.jpg
 
           python3 - <<'PY'
           from pathlib import Path
@@ -54,12 +58,8 @@ jobs:
                   raise SystemExit("Manifest tag tidak ditemukan")
 
           def patch(match):
-              attrs = re.sub(
-                  r'\s+android:(?:label|icon|roundIcon)="[^"]*"',
-                  '',
-                  match.group(1)
-              )
-              return '<application' + attrs + ' android:label="MobileBlender" android:icon="@mipmap/mobileblender_icon" android:roundIcon="@mipmap/mobileblender_icon_round">'
+              attrs = re.sub(r'\s+android:(?:label|icon|roundIcon)="[^"]*"', '', match.group(1))
+              return '<application' + attrs + ' android:label="RoBlender" android:icon="@mipmap/roblender_icon" android:roundIcon="@mipmap/roblender_icon_round">'
 
           text, count = re.subn(r'<application\b([^>]*)>', patch, text, count=1)
           if count != 1:
@@ -97,6 +97,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MobileBlender-APK
+          name: RoBlender-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
