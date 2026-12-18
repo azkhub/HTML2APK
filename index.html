@@ -648,11 +648,18 @@
         </div>
         <input id="mcpTokenInput" type="password" placeholder="Optional Bearer / API Token" class="b-input w-full">
         <div class="flex flex-wrap items-center gap-1">
+          <button id="bmSrv" type="button" class="b-btn" onclick="bmServerToggle()">▶ Start Server</button>
           <button class="b-btn active" onclick="connectMcp()">Connect</button>
           <button class="b-btn" onclick="disconnectMcp()">Disconnect</button>
           <button class="b-btn" onclick="mcpListTools()">List Tools</button>
           <span id="mcpModalStatus" class="ml-auto text-[#ffaa44]">Disconnected</span>
         </div>
+        <div class="flex flex-wrap items-center gap-1">
+          <span>AI:</span>
+          <select id="bmAi" class="b-input" style="width:auto"><option value="claude">Claude</option><option value="chatgpt">ChatGPT</option><option value="gemini">Gemini</option><option value="other">AI lain…</option></select>
+          <button id="bmAiGo" type="button" class="b-btn active">Copy link</button>
+        </div>
+        <div id="bmAiTip" class="text-[9px] text-[#b5b5b5]"></div>
         <div class="b-box space-y-1">
           <div class="flex gap-1">
             <select id="mcpToolSelect" class="b-input" onchange="fillMcpSample()">
@@ -1137,8 +1144,8 @@
     // -------------------------------------------------------------------------
     // MESH GENERATORS & SMOOTH SUBDIVISION
     // -------------------------------------------------------------------------
-    function makeCubeMeshData(subdiv = 2) {
-      const s = 0.8;
+    function makeCubeMeshData(subdiv = 0) {
+      const s = 1.0;   // kubus Blender asli: 2 x 2 x 2
       const baseVerts = [
         [-s, -s, -s], [s, -s, -s], [s, s, -s], [-s, s, -s],
         [-s, -s, s],  [s, -s, s],  [s, s, s],  [-s, s, s]
@@ -1151,7 +1158,7 @@
       let faces = baseFaces.map(f => [...f]);
       const steps = Math.max(0, Math.min(3, subdiv));
       for (let i = 0; i < steps; i++) {
-        const res = subdivideMeshData(verts, faces, true);
+        const res = subdivideMeshData(verts, faces, false);
         verts = res.verts;
         faces = res.faces;
       }
@@ -1560,7 +1567,8 @@
 
         const activeObj = getSelected();
 
-        state.objects.forEach(obj => {
+        const faceQ = [], postQ = [];
+        const drawObj = (obj) => {
           if (!obj.visible) return;
           const isSel = activeObj && obj.id === activeObj.id;
 
@@ -1603,15 +1611,13 @@
             const isWire = state.shading === 'WIREFRAME' || obj.modifiers.some(m => m.type === 'Wireframe');
             const alpha = state.xray ? 0.42 : sanitizeNum(obj.material.alpha, 1);
 
-            faceList.forEach(({ f, shade }) => {
+            const isSelStroke = !isSculptClay && (state.overlays || isWire || isSel);
+            const strokeCol = isSel ? '#4da6ff' : '#252525', strokeW = isSel ? 1.5 : 1;
+            const paint = (poly, shade, sides) => {
+              let fillCss = null;
               vpCtx.beginPath();
-              f.forEach((idx, i) => {
-                const pt = projVerts[idx];
-                if (i === 0) vpCtx.moveTo(pt.x, pt.y);
-                else vpCtx.lineTo(pt.x, pt.y);
-              });
+              poly.forEach((pt, i) => (i === 0 ? vpCtx.moveTo(pt.x, pt.y) : vpCtx.lineTo(pt.x, pt.y)));
               vpCtx.closePath();
-
               if (!isWire) {
                 if (!isSculptClay && obj.hasTexture && texPatternCache && (state.shading === 'MATERIAL' || state.shading === 'RENDERED')) {
                   vpCtx.fillStyle = texPatternCache;
@@ -1622,18 +1628,50 @@
                   const r = Math.min(255, Math.round(rgb.r * shade));
                   const g = Math.min(255, Math.round(rgb.g * shade));
                   const b = Math.min(255, Math.round(rgb.b * shade));
-                  vpCtx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+                  fillCss = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+                  vpCtx.fillStyle = fillCss;
                   vpCtx.fill();
                 }
               }
-
-              if (!isSculptClay && (state.overlays || isWire || isSel)) {
-                vpCtx.strokeStyle = isSel ? '#4da6ff' : '#252525';
-                vpCtx.lineWidth = isSel ? 1.5 : 1;
-                vpCtx.stroke();
+              if (sides && fillCss && alpha >= 1) { vpCtx.strokeStyle = fillCss; vpCtx.lineWidth = 1; vpCtx.stroke(); } // tutup celah antar-pecahan
+              if (isSelStroke) {
+                vpCtx.strokeStyle = strokeCol; vpCtx.lineWidth = strokeW;
+                if (!sides) vpCtx.stroke();
+                else {
+                  vpCtx.beginPath();
+                  poly.forEach((pt, i) => { if (sides[i]) { const q = poly[(i + 1) % poly.length]; vpCtx.moveTo(pt.x, pt.y); vpCtx.lineTo(q.x, q.y); } });
+                  vpCtx.stroke();
+                }
+              }
+            };
+            // Semua sisi dari semua objek masuk satu antrean lalu diurutkan jauh -> dekat,
+            // jadi objek yang di belakang tidak lagi "tembus" ke depan. Sisi quad besar dipecah
+            // supaya urutannya akurat saat dua kotak menempel/menumpuk.
+            faceList.forEach(({ f, shade, avgZ }) => {
+              const P = f.map(i => projVerts[i]);
+              let n = 1;
+              if (f.length === 4) {
+                let mx = 0;
+                for (let k = 0; k < 4; k++) mx = Math.max(mx, Math.hypot(P[k].x - P[(k + 1) % 4].x, P[k].y - P[(k + 1) % 4].y));
+                n = Math.max(1, Math.min(4, Math.ceil(mx / 70)));
+              }
+              if (n === 1) { faceQ.push({ z: avgZ, run: () => paint(P, shade, null) }); return; }
+              const W = f.map(i => worldVerts[i]);
+              const lerp = (u, v, t) => ({ x: u.x + (v.x - u.x) * t, y: u.y + (v.y - u.y) * t, z: u.z + (v.z - u.z) * t });
+              const G = [];
+              for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+                const q = lerp(lerp(W[0], W[1], i / n), lerp(W[3], W[2], i / n), j / n);
+                G.push(project3D(q.x, q.y, q.z, w, h));
+              }
+              const at = (i, j) => G[j * (n + 1) + i];
+              for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+                const poly = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+                const sides = [j === 0, i === n - 1, j === n - 1, i === 0];
+                faceQ.push({ z: (poly[0].z + poly[1].z + poly[2].z + poly[3].z) / 4, run: () => paint(poly, shade, sides) });
               }
             });
 
+            postQ.push(() => {
             if (state.mode === 'EDIT' && isSel) {
               if (state.editSelectMode === 'FACE' && faceList[0]) {
                 vpCtx.fillStyle = 'rgba(255, 153, 34, 0.28)';
@@ -1669,6 +1707,7 @@
             if (isSel && state.mode !== 'SCULPT' && ['MOVE', 'SCALE', 'ROTATE', 'TRANSFORM'].includes(state.tool)) {
               drawRobloxStyleGizmo(obj, w, h);
             }
+            });
           } else if (obj.type === 'LIGHT') {
             const p = project3D(obj.loc.x, obj.loc.y, obj.loc.z, w, h);
             lastScreenObjects.push({ id: obj.id, x: p.x, y: p.y });
@@ -1698,7 +1737,11 @@
             vpCtx.font = 'bold 11px sans-serif';
             vpCtx.fillText(obj.type === 'TEXT' ? obj.customText : `~ ${obj.subType}`, p.x - 18, p.y);
           }
-        });
+        };
+        state.objects.forEach(o => { if (o.type === 'MESH') drawObj(o); });
+        faceQ.sort((p, q) => q.z - p.z).forEach(q => q.run());
+        postQ.forEach(fn => fn());
+        state.objects.forEach(o => { if (o.type !== 'MESH') drawObj(o); });
 
         if (boxSelectRect) {
           vpCtx.strokeStyle = '#ff9922';
@@ -2903,13 +2946,13 @@
       else if (kind === 'Cone') data = makeConeMeshData(18);
       else if (kind === 'Torus') data = makeTorusMeshData();
       else if (kind === 'Plane') data = makePlaneMeshData();
-      else data = makeCubeMeshData(2);
+      else data = makeCubeMeshData(0);
 
       const created = createObject({
         name: kind,
         type: 'MESH',
         subType: kind,
-        pos: { x: state.cursor.x, y: state.cursor.y + (kind === 'Plane' ? 0.05 : 0.8), z: state.cursor.z },
+        pos: { x: state.cursor.x, y: state.cursor.y + (kind === 'Plane' ? 0.05 : kind === 'Cube' ? 1.0 : 0.8), z: state.cursor.z },
         meshData: data
       });
       renderOutliner();
@@ -3194,7 +3237,7 @@
           if (found) selectObj(found.id);
           return found || null;
         },
-        add_cube: (name = 'Cube', loc = [0, 0.8, 0]) => {
+        add_cube: (name = 'Cube', loc = [0, 1.0, 0]) => {
           const o = addMesh('Cube');
           if (name) o.name = String(name);
           if (Array.isArray(loc)) {
@@ -4108,8 +4151,236 @@
       document.getElementById('btnToggleProps').classList.toggle('active', !rs.classList.contains('hidden-mobile'));
     }
 
+    // =========================================================================
+    // RIGID BODY WORLD — meniru Blender (Bullet): 24 fps x 10 substeps, 10 iterasi solver,
+    // gravitasi 9.81 m/s², massa 1 kg, friction 0.5 & bounciness 0 (digabung PERKALIAN seperti Bullet),
+    // damping linear 0.04 / angular 0.1. Bentuk tabrakan: Box (OBB) dan Sphere; bentuk lain = kotak pembungkus.
+    // Atur per objek lewat o.physics.mass / .friction / .bounce
+    // =========================================================================
+    const RBW = { fps: 24, substeps: 10, iters: 10, g: 9.81, ground: true, speed: 1, acc: 0, last: 0, bodies: new Map() };
+    const V = {
+      add: (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }),
+      sub: (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }),
+      mul: (a, s) => ({ x: a.x * s, y: a.y * s, z: a.z * s }),
+      dot: (a, b) => a.x * b.x + a.y * b.y + a.z * b.z,
+      cross: (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x }),
+      len: (a) => Math.hypot(a.x, a.y, a.z),
+      norm: (a) => { const l = Math.hypot(a.x, a.y, a.z) || 1; return { x: a.x / l, y: a.y / l, z: a.z / l }; }
+    };
+    const Z3 = () => ({ x: 0, y: 0, z: 0 });
+    const RB_GROUND = { invMass: 0, pos: Z3(), v: Z3(), w: Z3(), friction: 0.5, rest: 0, invI: Z3(), axes: [{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }] };
+    const rbwIw = (b, v) => b.axes.reduce((s, a, i) => V.add(s, V.mul(a, b.invI['xyz'[i]] * V.dot(a, v))), Z3());
+    const rbwVel = (b, r) => V.add(b.v, V.cross(b.w, r));
+
+    function rbwMake(o, old) {
+      const p = o.physics, vs = o.mesh.verts, s = o.scale;
+      const mn = { x: 1e9, y: 1e9, z: 1e9 }, mx = { x: -1e9, y: -1e9, z: -1e9 };
+      for (const v of vs) for (const k of 'xyz') { mn[k] = Math.min(mn[k], v[k]); mx[k] = Math.max(mx[k], v[k]); }
+      const half = {}, ctr = {};
+      for (const k of 'xyz') { half[k] = Math.max(0.01, (mx[k] - mn[k]) / 2 * Math.abs(s[k])); ctr[k] = (mx[k] + mn[k]) / 2 * s[k]; }
+      const sphere = o.subType === 'UV Sphere' || o.subType === 'Icosphere';
+      const r = Math.max(half.x, half.y, half.z);
+      const active = !!p.rigidBody, mass = Math.max(0.001, p.mass ?? 1);
+      const invI = !active ? Z3() : sphere ? { x: 1 / (0.4 * mass * r * r), y: 1 / (0.4 * mass * r * r), z: 1 / (0.4 * mass * r * r) }
+        : { x: 3 / (mass * (half.y ** 2 + half.z ** 2)), y: 3 / (mass * (half.x ** 2 + half.z ** 2)), z: 3 / (mass * (half.x ** 2 + half.y ** 2)) };
+      const axes = [{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }].map(e => rotateLocalVec(e, o.rot));
+      return {
+        o, active, sphere, half, r, br: sphere ? r : V.len(half), ctr, axes,
+        pos: V.add(o.loc, rotateLocalVec(ctr, o.rot)), v: old ? old.v : Z3(), w: old ? old.w : Z3(),
+        invMass: active ? 1 / mass : 0, invI, friction: p.friction ?? 0.5, rest: p.bounce ?? 0,
+        lx: o.loc.x, ly: o.loc.y, lz: o.loc.z, rx: o.rot.x, ry: o.rot.y, rz: o.rot.z
+      };
+    }
+
+    function rbwSync() {
+      const live = new Set();
+      state.objects.forEach(o => {
+        const p = o.physics;
+        if (o.type !== 'MESH' || !o.mesh || !o.visible || !(p.rigidBody || p.collision)) return;
+        live.add(o.id);
+        const key = [o.scale.x, o.scale.y, o.scale.z, o.mesh.verts.length, !!p.rigidBody, p.mass, p.friction, p.bounce].join();
+        const b = RBW.bodies.get(o.id);
+        const moved = b && Math.abs(o.loc.x - b.lx) + Math.abs(o.loc.y - b.ly) + Math.abs(o.loc.z - b.lz) +
+          Math.abs(o.rot.x - b.rx) + Math.abs(o.rot.y - b.ry) + Math.abs(o.rot.z - b.rz) > 1e-4;
+        if (!b || b.key !== key || moved) { const nb = rbwMake(o, moved ? null : b); nb.key = key; RBW.bodies.set(o.id, nb); }
+      });
+      for (const id of [...RBW.bodies.keys()]) if (!live.has(id)) RBW.bodies.delete(id);
+    }
+
+    function rbwWrite(b) {
+      const [x, y, z] = b.axes, o = b.o;
+      const sy = -x.z;
+      o.rot.y = Math.asin(Math.max(-1, Math.min(1, sy)));
+      if (Math.abs(sy) < 0.99999) { o.rot.x = Math.atan2(y.z, z.z); o.rot.z = Math.atan2(x.y, x.x); }
+      else { o.rot.x = Math.atan2(-z.y, y.y); o.rot.z = 0; }
+      const off = rotateLocalVec(b.ctr, o.rot);
+      o.loc.x = b.pos.x - off.x; o.loc.y = b.pos.y - off.y; o.loc.z = b.pos.z - off.z;
+      b.lx = o.loc.x; b.ly = o.loc.y; b.lz = o.loc.z; b.rx = o.rot.x; b.ry = o.rot.y; b.rz = o.rot.z;
+    }
+
+    function rbwGround(b) {
+      if (b.pos.y - b.br > 0) return [];
+      const out = [], up = { x: 0, y: 1, z: 0 };
+      if (b.sphere) { const d = b.r - b.pos.y; if (d > 0) out.push({ A: RB_GROUND, B: b, n: up, p: { x: b.pos.x, y: 0, z: b.pos.z }, d }); return out; }
+      const hh = [b.half.x, b.half.y, b.half.z];
+      for (const sx of [1, -1]) for (const sy of [1, -1]) for (const sz of [1, -1]) {
+        const p = V.add(b.pos, V.add(V.mul(b.axes[0], sx * hh[0]), V.add(V.mul(b.axes[1], sy * hh[1]), V.mul(b.axes[2], sz * hh[2]))));
+        if (p.y < 0) out.push({ A: RB_GROUND, B: b, n: up, p, d: -p.y });
+      }
+      return out;
+    }
+
+    function rbwReduce(cs) {
+      if (cs.length <= 4) return cs;
+      const pick = [cs.reduce((m, c) => (c.d > m.d ? c : m), cs[0])];
+      while (pick.length < 4) {
+        let bestC = null, bestD = -1;
+        for (const c of cs) { if (pick.includes(c)) continue; const dd = Math.min(...pick.map(q => V.len(V.sub(c.p, q.p)))); if (dd > bestD) { bestD = dd; bestC = c; } }
+        pick.push(bestC);
+      }
+      return pick;
+    }
+
+    function rbwBoxBox(A, B) {
+      const ha = [A.half.x, A.half.y, A.half.z], hb = [B.half.x, B.half.y, B.half.z], d = V.sub(B.pos, A.pos);
+      if (V.len(d) > A.br + B.br) return [];
+      let best = null;
+      const test = (ax, kind, i, j) => {
+        const l = V.len(ax); if (l < 1e-6) return true;
+        const n0 = V.mul(ax, 1 / l); let ra = 0, rb = 0;
+        for (let k = 0; k < 3; k++) { ra += ha[k] * Math.abs(V.dot(n0, A.axes[k])); rb += hb[k] * Math.abs(V.dot(n0, B.axes[k])); }
+        const dist = V.dot(d, n0), pen = ra + rb - Math.abs(dist);
+        if (pen < 0) return false;
+        const score = kind === 'E' ? pen * 1.05 + 1e-3 : pen;   // utamakan sumbu muka daripada sumbu rusuk
+        if (!best || score < best.score) best = { score, pen, n: dist < 0 ? V.mul(n0, -1) : n0, kind, i, j };
+        return true;
+      };
+      for (let i = 0; i < 3; i++) if (!test(A.axes[i], 'A', i)) return [];
+      for (let i = 0; i < 3; i++) if (!test(B.axes[i], 'B', i)) return [];
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (!test(V.cross(A.axes[i], B.axes[j]), 'E', i, j)) return [];
+      const n = best.n;
+      if (best.kind === 'E') {   // rusuk-rusuk
+        const sg = (x) => (x >= 0 ? 1 : -1);
+        let pa = A.pos, pb = B.pos;
+        for (let k = 0; k < 3; k++) {
+          if (k !== best.i) pa = V.add(pa, V.mul(A.axes[k], ha[k] * sg(V.dot(A.axes[k], n))));
+          if (k !== best.j) pb = V.add(pb, V.mul(B.axes[k], -hb[k] * sg(V.dot(B.axes[k], n))));
+        }
+        const da = A.axes[best.i], db = B.axes[best.j], w0 = V.sub(pa, pb), bb = V.dot(da, db), dd = V.dot(da, w0), ee = V.dot(db, w0);
+        const den = 1 - bb * bb; let s = 0, t = 0;
+        if (den > 1e-6) { s = (bb * ee - dd) / den; t = (ee - bb * dd) / den; }
+        s = Math.max(-ha[best.i], Math.min(ha[best.i], s)); t = Math.max(-hb[best.j], Math.min(hb[best.j], t));
+        const p = V.mul(V.add(V.add(pa, V.mul(da, s)), V.add(pb, V.mul(db, t))), 0.5);
+        return [{ A, B, n, p, d: best.pen }];
+      }
+      // muka-muka: clipping muka insiden terhadap muka referensi
+      const refA = best.kind === 'A', R = refA ? A : B, I = refA ? B : A, hr = refA ? ha : hb, hi = refA ? hb : ha, ri = best.i;
+      const nr = refA ? n : V.mul(n, -1);
+      const sR = V.dot(R.axes[ri], nr) >= 0 ? 1 : -1, refN = V.mul(R.axes[ri], sR), refC = V.add(R.pos, V.mul(refN, hr[ri]));
+      let k = 0, bd = -1;
+      for (let q = 0; q < 3; q++) { const dd = Math.abs(V.dot(I.axes[q], refN)); if (dd > bd) { bd = dd; k = q; } }
+      const sI = V.dot(I.axes[k], refN) > 0 ? -1 : 1, c0 = V.add(I.pos, V.mul(I.axes[k], sI * hi[k])), u = (k + 1) % 3, w = (k + 2) % 3;
+      let poly = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => V.add(c0, V.add(V.mul(I.axes[u], a * hi[u]), V.mul(I.axes[w], b * hi[w]))));
+      for (let q = 0; q < 3; q++) {
+        if (q === ri) continue;
+        for (const sg of [1, -1]) {
+          const pn = V.mul(R.axes[q], sg), dist = (p) => V.dot(V.sub(p, R.pos), pn) - hr[q], out = [];
+          for (let m = 0; m < poly.length; m++) {
+            const a = poly[m], b = poly[(m + 1) % poly.length], da = dist(a), db = dist(b);
+            if (da <= 0) out.push(a);
+            if ((da < 0 && db > 0) || (da > 0 && db < 0)) out.push(V.add(a, V.mul(V.sub(b, a), da / (da - db))));
+          }
+          poly = out; if (!poly.length) return [];
+        }
+      }
+      let cs = [];
+      for (const p of poly) { const depth = V.dot(V.sub(refC, p), refN); if (depth > -0.002) cs.push({ p: V.add(p, V.mul(refN, depth * 0.5)), d: Math.max(depth, 0) }); }
+      return rbwReduce(cs).map(c => ({ A, B, n, p: c.p, d: c.d }));
+    }
+
+    function rbwCollide(A, B) {   // normal n: dari A ke B
+      if (A.sphere && B.sphere) {
+        const d = V.sub(B.pos, A.pos), l = V.len(d), pen = A.r + B.r - l;
+        if (pen <= 0) return [];
+        const n = l > 1e-9 ? V.mul(d, 1 / l) : { x: 0, y: 1, z: 0 };
+        return [{ A, B, n, p: V.add(A.pos, V.mul(n, A.r - pen / 2)), d: pen }];
+      }
+      if (A.sphere || B.sphere) {
+        const S = A.sphere ? A : B, X = A.sphere ? B : A, rel = V.sub(S.pos, X.pos), hh = [X.half.x, X.half.y, X.half.z];
+        const loc = X.axes.map(a => V.dot(rel, a)), q = loc.map((l, i) => Math.max(-hh[i], Math.min(hh[i], l)));
+        let cp = X.pos; X.axes.forEach((a, i) => { cp = V.add(cp, V.mul(a, q[i])); });
+        const diff = V.sub(S.pos, cp), dist = V.len(diff); let n, pen;
+        if (dist > 1e-6) { if (dist >= S.r) return []; n = V.mul(diff, 1 / dist); pen = S.r - dist; }
+        else { let k = 0, bst = 1e9; loc.forEach((l, i) => { const g = hh[i] - Math.abs(l); if (g < bst) { bst = g; k = i; } }); n = V.mul(X.axes[k], loc[k] >= 0 ? 1 : -1); pen = S.r + bst; }
+        return [{ A, B, n: X === A ? n : V.mul(n, -1), p: cp, d: pen }];
+      }
+      return rbwBoxBox(A, B);
+    }
+
+    function rbwSubstep(dt) {
+      const bodies = [...RBW.bodies.values()], act = bodies.filter(b => b.active);
+      for (const b of act) {
+        b.v.y -= RBW.g * dt;
+        b.v = V.mul(b.v, Math.pow(1 - 0.04, dt)); b.w = V.mul(b.w, Math.pow(1 - 0.1, dt));
+      }
+      const cons = [];
+      for (let i = 0; i < bodies.length; i++) {
+        const A = bodies[i];
+        if (RBW.ground && A.active) cons.push(...rbwGround(A));
+        for (let j = i + 1; j < bodies.length; j++) { const B = bodies[j]; if (A.active || B.active) cons.push(...rbwCollide(A, B)); }
+      }
+      for (const c of cons) {
+        const { A, B, n } = c;
+        c.rA = V.sub(c.p, A.pos); c.rB = V.sub(c.p, B.pos);
+        const k = (dir) => { const ra = V.cross(c.rA, dir), rb = V.cross(c.rB, dir); return 1 / (A.invMass + B.invMass + V.dot(ra, rbwIw(A, ra)) + V.dot(rb, rbwIw(B, rb))); };
+        const t1 = V.norm(V.cross(n, Math.abs(n.x) > 0.57 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 }));
+        c.t1 = t1; c.t2 = V.cross(n, t1); c.kn = k(n); c.k1 = k(t1); c.k2 = k(c.t2);
+        c.mu = A.friction * B.friction; c.jn = c.j1 = c.j2 = 0;
+        const vn = V.dot(V.sub(rbwVel(B, c.rB), rbwVel(A, c.rA)), n);
+        c.bias = (vn < -0.2 && A.rest * B.rest > 0) ? -(A.rest * B.rest) * vn : 0;
+      }
+      const apply = (c, imp) => {
+        const { A, B } = c;
+        if (A.invMass) { A.v = V.sub(A.v, V.mul(imp, A.invMass)); A.w = V.sub(A.w, rbwIw(A, V.cross(c.rA, imp))); }
+        if (B.invMass) { B.v = V.add(B.v, V.mul(imp, B.invMass)); B.w = V.add(B.w, rbwIw(B, V.cross(c.rB, imp))); }
+      };
+      for (let it = 0; it < RBW.iters; it++) for (const c of cons) {
+        let rv = V.sub(rbwVel(c.B, c.rB), rbwVel(c.A, c.rA));
+        let dj = c.kn * (c.bias - V.dot(rv, c.n)); const old = c.jn;
+        c.jn = Math.max(0, old + dj); apply(c, V.mul(c.n, c.jn - old));
+        for (const [t, kk, key] of [[c.t1, c.k1, 'j1'], [c.t2, c.k2, 'j2']]) {
+          rv = V.sub(rbwVel(c.B, c.rB), rbwVel(c.A, c.rA));
+          const lim = c.mu * c.jn, o2 = c[key];
+          c[key] = Math.max(-lim, Math.min(lim, o2 - kk * V.dot(rv, t))); apply(c, V.mul(t, c[key] - o2));
+        }
+      }
+      for (const c of cons) {   // koreksi penetrasi (tanpa menambah kecepatan, seperti split impulse Bullet)
+        const s = c.A.invMass + c.B.invMass; if (!s) continue;
+        const corr = Math.max(c.d - 0.005, 0) * 0.2 / s;
+        if (c.A.invMass) c.A.pos = V.sub(c.A.pos, V.mul(c.n, corr * c.A.invMass));
+        if (c.B.invMass) c.B.pos = V.add(c.B.pos, V.mul(c.n, corr * c.B.invMass));
+      }
+      for (const b of act) {
+        b.pos = V.add(b.pos, V.mul(b.v, dt));
+        b.axes = b.axes.map(a => V.add(a, V.mul(V.cross(b.w, a), dt)));
+        const x = V.norm(b.axes[0]), y = V.norm(V.sub(b.axes[1], V.mul(x, V.dot(b.axes[1], x))));
+        b.axes = [x, y, V.cross(x, y)];
+      }
+    }
+
+    function rbwStep(now) {
+      const dtReal = RBW.last ? Math.min(0.05, (now - RBW.last) / 1000) : 0;
+      RBW.last = now; RBW.acc += dtReal * RBW.speed;
+      const dt = 1 / (RBW.fps * RBW.substeps);
+      rbwSync();
+      let n = 0;
+      while (RBW.acc >= dt && n++ < 12) { RBW.acc -= dt; rbwSubstep(dt); }
+      RBW.bodies.forEach(b => { if (b.active) rbwWrite(b); });
+    }
+
     function togglePhysicsSim() {
       state.physicsRunning = !state.physicsRunning;
+      if (state.physicsRunning) { RBW.last = 0; RBW.acc = 0; RBW.bodies.clear(); }
       renderProperties();
       notify(state.physicsRunning ? 'Physics simulation started' : 'Physics simulation paused');
     }
@@ -4145,17 +4416,15 @@
       }
 
       if (state.physicsRunning) {
+        rbwStep(now);
         state.objects.forEach(o => {
-          if (o.physics.rigidBody || o.physics.softBody) {
+          if (o.physics.softBody && !o.physics.rigidBody) {
             o.physics.vy -= 0.015;
             o.loc.y += o.physics.vy;
-            if (o.loc.y < 0.8) {
-              o.loc.y = 0.8;
-              o.physics.vy *= o.physics.softBody ? -0.75 : -0.35;
-            }
+            if (o.loc.y < 0.8) { o.loc.y = 0.8; o.physics.vy *= -0.75; }
           }
-          if (o.physics.forceField === 'VORTEX') o.rot.y += 0.04;
-          if (o.physics.forceField === 'WIND') o.loc.x += 0.015;
+          if (!o.physics.rigidBody && o.physics.forceField === 'VORTEX') o.rot.y += 0.04;
+          if (!o.physics.rigidBody && o.physics.forceField === 'WIND') o.loc.x += 0.015;
         });
       }
 
@@ -4165,7 +4434,7 @@
     function initDefaultScene() {
       createObject({ name: 'Camera', type: 'CAMERA', subType: 'Camera', pos: { x: 4.5, y: 3.2, z: 4.5 }, color: '#63c7b2' });
       createObject({ name: 'Point Light', type: 'LIGHT', subType: 'Point Light', pos: { x: 2.2, y: 3.4, z: 2.0 }, color: '#f2c94c' });
-      createObject({ name: 'Cube', type: 'MESH', subType: 'Cube', pos: { x: 0, y: 0.8, z: 0 }, meshData: makeCubeMeshData(2), color: '#b8b8b8' });
+      createObject({ name: 'Cube', type: 'MESH', subType: 'Cube', pos: { x: 0, y: 1.0, z: 0 }, meshData: makeCubeMeshData(0), color: '#b8b8b8' });
     }
 
     let booted = false;
@@ -4854,6 +5123,57 @@ Help|Help|Ayuda|ヘルプ`.split('\n').map(r => r.split('|'));
   const s = pilih.querySelector('select'); s.value = bahasa;
   s.onchange = () => { bahasa = s.value; try { localStorage.setItem('bmBahasa', bahasa); } catch {} terjemah(document.body); };
   terjemah(document.body);
+})();
+</script>
+<script>
+(() => {
+  const $ = (x) => document.getElementById(x);
+  const link = () => $('bmLink').textContent.trim();
+  const AIS = {
+    claude:  { n: 'Claude',  url: 'https://claude.ai/settings/connectors', tip: 'Settings → Connectors → Add custom connector → tempel link → pilih tanpa login.' },
+    chatgpt: { n: 'ChatGPT', url: 'https://chatgpt.com/', tip: 'Settings → Connectors (mode developer) → tambah server MCP → tempel link. Hanya ada di paket tertentu.' },
+    gemini:  { n: 'Gemini',  url: 'https://gemini.google.com/', tip: 'Aplikasi Gemini biasa belum tentu bisa MCP custom. Biasanya lewat Gemini CLI / AI Studio dengan link ini.' },
+    other:   { n: 'AI lain', url: '', tip: 'Cari menu MCP / Connectors di aplikasinya, pilih tipe HTTP, lalu tempel link.' }
+  };
+  let busy = false;
+  const paint = () => {
+    const b = $('bmSrv'); if (!b) return;
+    const on = !!state.mcp.connected;
+    b.textContent = busy ? '… Menyalakan' : on ? '■ Server ON' : '▶ Start Server';
+    b.classList.toggle('active-orange', on || busy);
+  };
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+  window.bmServerToggle = async () => {
+    if (busy) return;
+    if (state.mcp.connected || state.mcp.ws) { disconnectMcp(); appendMcpLog('Server OFF'); paint(); return; }
+    busy = true; paint();
+    try {
+      appendMcpLog('Membangunkan server…');
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 10000);
+      try { await fetch(new URL(link()).origin + '/?t=' + Date.now(), { mode: 'no-cors', cache: 'no-store', signal: ctl.signal }); }
+      finally { clearTimeout(t); }
+      appendMcpLog('Server menjawab, menyambung…');
+      await connectMcp();
+      for (let i = 0; i < 16 && !state.mcp.connected; i++) await wait(500);
+      appendMcpLog(state.mcp.connected ? 'Server ON ✔ — sekarang sambungkan AI' : 'Belum nyambung. Cek link/token server; tekan tombol lagi untuk OFF.');
+    } catch (e) {
+      appendMcpLog('Server tidak bisa dijangkau: ' + (e.name === 'AbortError' ? 'timeout 10 detik' : e.message));
+    }
+    busy = false; paint();
+  };
+
+  const sel = $('bmAi');
+  const showAi = () => { const a = AIS[sel.value]; $('bmAiTip').textContent = a.tip; $('bmAiGo').textContent = a.url ? 'Copy link & buka ' + a.n : 'Copy link'; };
+  sel.onchange = showAi; showAi();
+  $('bmAiGo').onclick = async () => {
+    const a = AIS[sel.value];
+    try { await navigator.clipboard.writeText(link()); }
+    catch { getSelection().selectAllChildren($('bmLink')); document.execCommand('copy'); }
+    notify('Link MCP tersalin'); appendMcpLog('Link tersalin untuk ' + a.n);
+    if (a.url) window.open(a.url, '_blank', 'noopener');
+  };
+  setInterval(paint, 800); paint();
 })();
 </script>
 </body>
